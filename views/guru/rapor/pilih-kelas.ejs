@@ -1,0 +1,79 @@
+<%
+  const kelasCards = typeof ringkasanKelas !== 'undefined' ? ringkasanKelas : [];
+  const semAktifLabel = typeof activeSemesterLabel !== 'undefined' ? activeSemesterLabel : 'Ganjil 2026/2027';
+%>
+<div class="flex flex-col w-full">
+  <div class="px-gutter-desktop py-space-lg space-y-space-lg max-w-6xl mx-auto w-full">
+    <!-- Header Langkah 1 -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md border-b border-slate-200 pb-4">
+      <div>
+        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-50 text-[#005338] text-xs font-bold uppercase tracking-wider mb-2">
+          <span class="material-symbols-outlined text-[15px]">looks_one</span>
+          <span>Langkah 1 dari 2 • Pilih Kelas</span>
+        </div>
+        <h1 class="font-headline-lg text-2xl text-on-surface font-bold tracking-tight">Pilih Kelas untuk Arsip &amp; Monitoring Raport PDF</h1>
+        <p class="text-sm text-on-surface-variant mt-1">
+          Pilih kelas terlebih dahulu untuk memeriksa kelengkapan dokumen atau mengunggah berkas PDF raport siswa pada semester aktif (<strong><%= semAktifLabel %></strong>).
+        </p>
+      </div>
+    </div>
+
+    <!-- Daftar Kartu Pilihan Kelas -->
+    <% if (kelasCards.length === 0) { %>
+      <div class="bg-white rounded-xl p-8 text-center border border-slate-200 shadow-sm">
+        <span class="material-symbols-outlined text-4xl text-slate-400">folder_off</span>
+        <h2 class="text-base font-bold text-slate-700 mt-2">Belum Ada Kelas Binaan</h2>
+        <p class="text-sm text-slate-500 mt-1">Anda belum ditetapkan sebagai Wali Kelas pada kelas manapun.</p>
+      </div>
+    <% } else { %>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <% kelasCards.forEach(function(k) { %>
+          <div class="group bg-white rounded-2xl p-5 border border-slate-200 hover:border-[#005338] hover:shadow-md transition-all flex flex-col justify-between gap-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="w-11 h-11 rounded-xl bg-emerald-50 text-[#005338] flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[24px]">picture_as_pdf</span>
+                </div>
+                <span class="px-2.5 py-1 rounded-full <%= k.persentase_lengkap === 100 ? 'bg-emerald-100 text-[#005338]' : 'bg-amber-100 text-amber-800' %> text-xs font-bold">
+                  <%= k.persentase_lengkap %>% Lengkap
+                </span>
+              </div>
+
+              <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Kelas &amp; Tahun Ajaran</div>
+                <h2 class="text-lg font-bold text-slate-900 mt-0.5">
+                  Kelas <%= k.nama %> <span class="text-slate-400 font-normal">(<%= k.tahun_ajaran %>)</span>
+                </h2>
+              </div>
+
+              <!-- Progress Bar Kelengkapan PDF -->
+              <div class="space-y-1.5 pt-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-600 font-medium">Terunggah: <strong><%= k.sudah_unggah %> / <%= k.total_siswa %> Siswa</strong></span>
+                  <% if (k.belum_unggah > 0) { %>
+                    <span class="text-amber-700 font-semibold"><%= k.belum_unggah %> Belum</span>
+                  <% } else { %>
+                    <span class="text-[#005338] font-semibold">Lengkap</span>
+                  <% } %>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full bg-[#005338] rounded-full transition-all" style="width: <%= k.persentase_lengkap %>%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-end">
+              <a
+                href="/rapor/monitoring?kelas=<%= k.id_kelas %>"
+                class="w-full px-4 py-2 rounded-xl bg-[#005338] text-white hover:bg-[#003a26] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <span>Buka Daftar Raport Siswa</span>
+                <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+              </a>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </div>
+</div>

@@ -1,0 +1,81 @@
+<%
+  const klsSelected = typeof selectedKelas !== 'undefined' ? Number(selectedKelas) : 0;
+  const namaKls = typeof namaKelas !== 'undefined' ? namaKelas : ('Kelas #' + klsSelected);
+  const rekapList = (typeof rekap !== 'undefined' && rekap && rekap.rekapSiswa) ? rekap.rekapSiswa : [];
+  const ringkasan = (typeof rekap !== 'undefined' && rekap && rekap.ringkasanKelas) ? rekap.ringkasanKelas : { persentase_kehadiran_kelas: 100 };
+%>
+<div class="flex flex-col w-full">
+  <div class="px-gutter-desktop py-space-lg space-y-space-lg max-w-6xl mx-auto w-full">
+    <!-- Header Halaman Rekap Kehadiran Terpisah -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <a
+          href="/absensi"
+          class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#005338] hover:underline"
+        >
+          <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+          <span>Kembali ke Pilihan Kelas</span>
+        </a>
+        <h1 class="font-headline-xl text-headline-xl text-on-surface font-bold tracking-tight">
+          Rekapitulasi Kehadiran — <%= namaKls.split('—')[0].trim() %>
+        </h1>
+        <p class="font-body-sm text-body-sm text-text-muted">
+          Rata-rata kehadiran kelas: <strong class="text-[#005338]"><%= ringkasan.persentase_kehadiran_kelas %>%</strong>
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <a
+          href="/absensi?kelas=<%= klsSelected %>"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-card border border-slate-200 hover:bg-emerald-50 text-[#005338] font-label-md text-label-md font-semibold transition-colors"
+        >
+          <span class="material-symbols-outlined text-[18px]">how_to_reg</span>
+          <span>Input Absensi Hari Ini</span>
+        </a>
+        <a
+          href="/laporan/absensi.xlsx?kelas=<%= klsSelected %>"
+          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#005338] hover:bg-[#003a26] text-white font-label-md text-label-md font-semibold transition-colors shadow-sm"
+        >
+          <span class="material-symbols-outlined text-[18px]">download</span>
+          <span>Ekspor Excel (.xlsx)</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Tabel Rekapitulasi Kehadiran -->
+    <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 h-11 text-slate-600 font-label-sm text-label-sm uppercase tracking-wider border-b border-slate-200">
+              <th class="px-4 py-3 w-12 text-center font-bold">No</th>
+              <th class="px-4 py-3 w-32 font-bold">NIS</th>
+              <th class="px-4 py-3 font-bold">Nama Lengkap Siswa</th>
+              <th class="px-4 py-3 text-center font-bold">Total Hari</th>
+              <th class="px-4 py-3 text-center font-bold text-[#005338]">Hadir</th>
+              <th class="px-4 py-3 text-center font-bold text-amber-700">Sakit</th>
+              <th class="px-4 py-3 text-center font-bold text-sky-700">Izin</th>
+              <th class="px-4 py-3 text-center font-bold text-rose-700">Alpa</th>
+              <th class="px-4 py-3 text-right font-bold">Persentase Hadir</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-body-md">
+            <% rekapList.forEach(function(rk, idx) { %>
+              <tr class="hover:bg-slate-50/80">
+                <td class="px-4 py-3 text-center font-numeric-table text-slate-500"><%= idx + 1 %></td>
+                <td class="px-4 py-3 font-numeric-table text-slate-600"><%= rk.nis %></td>
+                <td class="px-4 py-3 font-semibold text-on-surface"><%= rk.nama %></td>
+                <td class="px-4 py-3 text-center font-numeric-table"><%= rk.total_hari %></td>
+                <td class="px-4 py-3 text-center font-numeric-table font-bold text-[#005338]"><%= rk.hadir %></td>
+                <td class="px-4 py-3 text-center font-numeric-table"><%= rk.sakit %></td>
+                <td class="px-4 py-3 text-center font-numeric-table"><%= rk.izin %></td>
+                <td class="px-4 py-3 text-center font-numeric-table text-rose-700 font-semibold"><%= rk.alpa %></td>
+                <td class="px-4 py-3 text-right font-numeric-score font-bold text-[#005338]"><%= rk.persentase_hadir %>%</td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>

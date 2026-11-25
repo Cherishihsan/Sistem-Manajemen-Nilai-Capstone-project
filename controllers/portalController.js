@@ -36,9 +36,16 @@ exports.getDaftarAnak = async (req, res) => {
       order: [['nama', 'ASC']]
     });
 
-    return res.json({
-      sukses: true,
-      data: anakList
+    if (wantsJson(req)) {
+      return res.json({
+        sukses: true,
+        data: anakList
+      });
+    }
+
+    return res.render('portal/pilih-anak', {
+      title: 'Pilih Anak — Portal Orang Tua SIMNILAI',
+      anakList
     });
   } catch (err) {
     return res.status(500).json({ sukses: false, pesan: err.message });
@@ -67,15 +74,26 @@ exports.getRingkasanSiswa = async (req, res) => {
       order: [['diunggah_pada', 'DESC']]
     });
 
-    return res.json({
-      sukses: true,
-      data: {
-        siswa,
-        semester_aktif: semAktif,
-        absensi: rekapAbsensi.rekapSiswa[0] || null,
-        nilai: rekapNilai.rekapMapel,
-        rapor: daftarRapor
-      }
+    if (wantsJson(req)) {
+      return res.json({
+        sukses: true,
+        data: {
+          siswa,
+          semester_aktif: semAktif,
+          absensi: rekapAbsensi.rekapSiswa[0] || null,
+          nilai: rekapNilai.rekapMapel,
+          rapor: daftarRapor
+        }
+      });
+    }
+
+    return res.render('portal/siswa', {
+      title: `Portal Akademik ${siswa.nama} — SIMNILAI`,
+      siswa,
+      semester_aktif: semAktif,
+      absensi: rekapAbsensi.rekapSiswa[0] || null,
+      nilai: rekapNilai.rekapMapel,
+      rapor: daftarRapor
     });
   } catch (err) {
     return res.status(err.status || 500).json({ sukses: false, pesan: err.message });
@@ -190,6 +208,21 @@ exports.getDashboard = async (req, res) => {
     }
 
     return res.json({ sukses: true, data: {} });
+  } catch (err) {
+    return res.status(500).json({ sukses: false, pesan: err.message });
+  }
+};
+
+// GET /laporan (Admin, Guru) — Halaman Pilih Parameter Laporan Excel
+exports.renderLaporanPage = async (req, res) => {
+  try {
+    const daftarKelas = await Kelas.findAll({ order: [['nama', 'ASC']] });
+    const daftarMapel = await MataPelajaran.findAll({ order: [['nama', 'ASC']] });
+    return res.render('guru/laporan/index', {
+      title: 'Pusat Ekspor Laporan & Rekap (.xlsx) — SIMNILAI',
+      daftarKelas,
+      daftarMapel
+    });
   } catch (err) {
     return res.status(500).json({ sukses: false, pesan: err.message });
   }

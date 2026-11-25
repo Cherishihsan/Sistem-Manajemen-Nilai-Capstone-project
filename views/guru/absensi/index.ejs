@@ -1,56 +1,131 @@
-<div class="absensi-container">
-  <div class="page-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
-    <div>
-      <h2>Absensi Harian Kelas Binaan</h2>
-      <p>Tanggal: <strong><%= tanggal %></strong> — Satu catatan kehadiran per siswa per hari</p>
+<%
+  const klsSelected = typeof selectedKelas !== 'undefined' ? Number(selectedKelas) : 0;
+  const namaKls = typeof namaKelas !== 'undefined' ? namaKelas : ('Kelas #' + klsSelected);
+  const tgl = typeof tanggal !== 'undefined' ? tanggal : new Date().toISOString().split('T')[0];
+  const siswaList = typeof daftarSiswa !== 'undefined' ? daftarSiswa : [];
+  const csrfVal = typeof csrfToken !== 'undefined' ? csrfToken : '';
+  const isGuruWali = user && user.role === 'guru';
+
+  const jmlHadir = siswaList.filter(s => s.status === 'hadir').length;
+  const jmlTidakHadir = siswaList.length - jmlHadir;
+%>
+<div class="flex flex-col w-full">
+  <div class="px-gutter-desktop py-space-lg space-y-space-lg max-w-6xl mx-auto w-full">
+    <!-- Header Navigasi Kembali & Judul Kelas (Bersih & Fokus) -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <a
+          href="/absensi"
+          class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#005338] hover:underline"
+        >
+          <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+          <span>Kembali ke Pilihan Kelas</span>
+        </a>
+        <h1 class="font-headline-xl text-headline-xl text-on-surface font-bold tracking-tight">
+          Absensi Harian — <%= namaKls.split('—')[0].trim() %>
+        </h1>
+        <p class="font-body-sm text-body-sm text-text-muted">
+          Tanggal: <strong><%= tgl %></strong> • Hadir: <strong class="text-[#005338]"><%= jmlHadir %></strong> • Tidak Hadir: <strong class="text-rose-700"><%= jmlTidakHadir %></strong>
+        </p>
+      </div>
+
+      <div class="flex items-center flex-wrap gap-2">
+        <form action="/absensi" method="GET" class="inline-flex items-center gap-2">
+          <input type="hidden" name="kelas" value="<%= klsSelected %>" />
+          <input
+            type="date"
+            name="tanggal"
+            value="<%= tgl %>"
+            onchange="this.form.submit()"
+            class="h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-[#005338]"
+          />
+        </form>
+        <a
+          href="/absensi/rekap?kelas=<%= klsSelected %>"
+          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-card border border-slate-200 hover:bg-emerald-50 text-[#005338] font-label-md text-label-md font-semibold transition-colors"
+        >
+          <span class="material-symbols-outlined text-[18px]">bar_chart</span>
+          <span>Halaman Rekap</span>
+        </a>
+        <% if (isGuruWali) { %>
+          <button
+            type="button"
+            onclick="setSemuaHadir()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 text-[#005338] hover:bg-emerald-100 font-label-md text-label-md font-semibold transition-colors"
+          >
+            <span class="material-symbols-outlined text-[18px]">done_all</span>
+            <span>Tandai Semua Hadir</span>
+          </button>
+        <% } %>
+      </div>
     </div>
-    <button type="button" class="btn btn-secondary" onclick="setSemuaHadir()">Tandai Semua Hadir</button>
+
+    <!-- Form Tabel Absensi Harian -->
+    <form action="/absensi" method="POST" class="bg-surface-container-lowest rounded-xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+      <input type="hidden" name="id_kelas" value="<%= klsSelected %>" />
+      <input type="hidden" name="tanggal" value="<%= tgl %>" />
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 h-11 text-slate-600 font-label-sm text-label-sm uppercase tracking-wider border-b border-slate-200">
+              <th class="px-4 py-3 w-14 text-center font-bold">No</th>
+              <th class="px-4 py-3 w-32 font-bold">NIS</th>
+              <th class="px-4 py-3 font-bold">Nama Lengkap Siswa</th>
+              <th class="px-4 py-3 w-20 text-center font-bold">L/P</th>
+              <th class="px-4 py-3 w-52 font-bold">Status Kehadiran</th>
+              <th class="px-4 py-3 w-64 font-bold">Keterangan (Wajib bila Tidak Hadir)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-body-md">
+            <% siswaList.forEach(function(s, idx) { %>
+              <tr class="hover:bg-slate-50/80 transition-colors">
+                <td class="px-4 py-3 text-center font-numeric-table text-slate-500"><%= idx + 1 %></td>
+                <td class="px-4 py-3 font-numeric-table text-slate-600"><%= s.nis %></td>
+                <td class="px-4 py-3 font-semibold text-on-surface"><%= s.nama %></td>
+                <td class="px-4 py-3 text-center"><%= s.jenis_kelamin %></td>
+                <td class="px-4 py-3">
+                  <select
+                    name="status[<%= s.id_siswa %>]"
+                    class="status-select w-full h-9 pl-3 pr-8 rounded-lg border-slate-300 text-sm font-semibold focus:ring-[#005338]"
+                    onchange="toggleKeterangan(this, '<%= s.id_siswa %>')"
+                    <%= !isGuruWali ? 'disabled' : '' %>
+                  >
+                    <option value="hadir" <%= s.status === 'hadir' ? 'selected' : '' %>>Hadir</option>
+                    <option value="tidak_hadir" <%= s.status === 'tidak_hadir' ? 'selected' : '' %>>Tidak Hadir</option>
+                  </select>
+                </td>
+                <td class="px-4 py-3">
+                  <select
+                    name="keterangan[<%= s.id_siswa %>]"
+                    id="ket_<%= s.id_siswa %>"
+                    class="w-full h-9 pl-3 pr-8 rounded-lg border-slate-300 text-sm focus:ring-[#005338]"
+                    <%= (s.status === 'hadir' || !isGuruWali) ? 'disabled' : '' %>
+                  >
+                    <option value="">-- Pilih Alasan --</option>
+                    <option value="sakit" <%= s.keterangan === 'sakit' ? 'selected' : '' %>>Sakit</option>
+                    <option value="izin" <%= s.keterangan === 'izin' ? 'selected' : '' %>>Izin</option>
+                    <option value="alpa" <%= s.keterangan === 'alpa' ? 'selected' : '' %>>Alpa</option>
+                  </select>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <a href="/absensi" class="text-xs font-semibold text-slate-600 hover:text-[#005338]">← Pilih Kelas Lain</a>
+        <% if (isGuruWali && siswaList.length > 0) { %>
+          <button type="submit" class="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#005338] hover:bg-[#003a26] text-white font-label-md font-semibold shadow-sm">
+            <span class="material-symbols-outlined text-[18px]">save</span>
+            <span>Simpan Absensi Harian</span>
+          </button>
+        <% } %>
+      </div>
+    </form>
   </div>
-
-  <form action="/absensi" method="POST">
-    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-    <input type="hidden" name="id_kelas" value="<%= selectedKelas %>" />
-    <input type="hidden" name="tanggal" value="<%= tanggal %>" />
-
-    <table class="table" style="width:100%; border-collapse:collapse;">
-      <thead>
-        <tr>
-          <th>No</th>
-          <th>NIS</th>
-          <th>Nama Siswa</th>
-          <th>Status Kehadiran</th>
-          <th>Keterangan (Wajib bila Tidak Hadir)</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% daftarSiswa.forEach(function(s, idx) { %>
-          <tr>
-            <td><%= idx + 1 %></td>
-            <td><%= s.nis %></td>
-            <td><%= s.nama %></td>
-            <td>
-              <select name="status[<%= s.id_siswa %>]" class="status-select" onchange="toggleKeterangan(this, '<%= s.id_siswa %>')">
-                <option value="hadir" <%= s.status === 'hadir' ? 'selected' : '' %>>Hadir</option>
-                <option value="tidak_hadir" <%= s.status === 'tidak_hadir' ? 'selected' : '' %>>Tidak Hadir</option>
-              </select>
-            </td>
-            <td>
-              <select name="keterangan[<%= s.id_siswa %>]" id="ket_<%= s.id_siswa %>" <%= s.status === 'hadir' ? 'disabled' : '' %>>
-                <option value="">-- Pilih Alasan --</option>
-                <option value="sakit" <%= s.keterangan === 'sakit' ? 'selected' : '' %>>Sakit</option>
-                <option value="izin" <%= s.keterangan === 'izin' ? 'selected' : '' %>>Izin</option>
-                <option value="alpa" <%= s.keterangan === 'alpa' ? 'selected' : '' %>>Alpa</option>
-              </select>
-            </td>
-          </tr>
-        <% }) %>
-      </tbody>
-    </table>
-
-    <div style="margin-top:1.25rem;">
-      <button type="submit" class="btn btn-primary">Simpan Absensi Harian</button>
-    </div>
-  </form>
 </div>
 
 <script>

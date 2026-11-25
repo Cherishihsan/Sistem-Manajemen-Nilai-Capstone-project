@@ -4,6 +4,18 @@ const RaporService = require('../services/RaporService');
 const { Rapor, Siswa, Kelas, Semester, Guru } = require('../models');
 const { storageDir } = require('../config/upload');
 
+function wantsJson(req) {
+  const accept = String(req.headers.accept || '');
+  if (accept.includes('text/html')) {
+    return false;
+  }
+  return (
+    req.path.startsWith('/api/') ||
+    req.xhr ||
+    accept.includes('application/json')
+  );
+}
+
 // POST /rapor (Wali Kelas) — FR-10, AC-06, AC-07
 exports.uploadRapor = async (req, res) => {
   try {
@@ -20,22 +32,44 @@ exports.uploadRapor = async (req, res) => {
       keterangan
     });
 
-    return res.status(200).json({
-      sukses: true,
-      pesan: 'Dokumen raport PDF berhasil diunggah.',
-      data: record
-    });
+    if (wantsJson(req)) {
+      return res.status(200).json({
+        sukses: true,
+        pesan: 'Dokumen raport PDF berhasil diunggah.',
+        data: record
+      });
+    }
+
+    req.session.flash = { success: 'Dokumen raport PDF berhasil diunggah.' };
+    const idKelasRedirect = req.body.id_kelas ? `?kelas=${req.body.id_kelas}` : '';
+    return res.redirect(`/rapor/monitoring${idKelasRedirect}`);
   } catch (err) {
-    return res.status(err.status || 400).json({
-      sukses: false,
-      pesan: err.message
-    });
+    if (wantsJson(req)) {
+      return res.status(err.status || 400).json({
+        sukses: false,
+        pesan: err.message
+      });
+    }
+    req.session.flash = { error: err.message };
+    return res.redirect('back');
   }
 };
 
 // GET /rapor?siswa=&semester= (Sesuai peran) — FR-11
 exports.listRapor = async (req, res) => {
   try {
+    if (!wantsJson(req)) {
+      if (req.user.role === 'guru' || req.user.role === 'admin') {
+        return exports.monitoringRapor(req, res);
+      }
+      if (req.user.role === 'siswa') {
+        return res.redirect(`/portal/siswa/${req.user.id_siswa}#raport`);
+      }
+      if (req.user.role === 'orang_tua') {
+        return res.redirect('/portal/anak');
+      }
+    }
+
     const whereClause = {};
     if (req.query.semester) whereClause.id_semester = Number(req.query.semester);
 
@@ -125,12 +159,47 @@ exports.monitoringRapor = async (req, res) => {
     const id_semester = Number(req.query.semester || (semAktif ? semAktif.id_semester : 1));
     let id_kelas = Number(req.query.kelas || 0);
 
-    if (req.user.role === 'guru') {
-      const kelasBinaan = await Kelas.findAll({ where: { id_wali_kelas: req.user.id_guru } });
-      if (!id_kelas && kelasBinaan.length > 0) {
-        id_kelas = kelasBinaan[0].id_kelas;
+    let daftarKelas = [];
+    if (req.user.role === 'admin') {
+      daftarKelas = await Kelas.findAll({ order: [['nama', 'ASC']] });
+    } else if (req.user.role === 'guru') {
+      daftarKelas = await Kelas.findAll({
+        where: { id_wali_kelas: req.user.id_guru },
+        order: [['nama', 'ASC']]
+      });
+    }
+
+    // Langkah 1 (Mode Browser): Jika belum ada ?kelas=, tampilkan halaman Pilih Kelas
+    if (!wantsJson(req) && !req.query.kelas) {
+      const ringkasanKelas = [];
+      for (const k of daftarKelas) {
+        const monKls = await RaporService.getMonitoringKelengkapan({
+          id_kelas: k.id_kelas,
+          id_semester
+        });
+        ringkasanKelas.push({
+          id_kelas: k.id_kelas,
+          nama: k.nama,
+          tahun_ajaran: k.tahun_ajaran,
+          total_siswa: monKls.total_siswa,
+          sudah_unggah: monKls.sudah_unggah,
+          belum_unggah: monKls.belum_unggah,
+          persentase_lengkap: monKls.persentase_lengkap
+        });
       }
-      const isWali = kelasBinaan.some((k) => Number(k.id_kelas) === Number(id_kelas));
+
+      return res.render('guru/rapor/pilih-kelas', {
+        title: 'Pilih Kelas — Arsip & Monitoring Raport PDF',
+        ringkasanKelas
+      });
+    }
+
+    if (!id_kelas && daftarKelas.length > 0) {
+      id_kelas = daftarKelas[0].id_kelas;
+    }
+
+    if (req.user.role === 'guru') {
+      const isWali = daftarKelas.some((k) => Number(k.id_kelas) === Number(id_kelas));
       if (!isWali) {
         return res.status(403).json({
           sukses: false,
@@ -144,9 +213,19 @@ exports.monitoringRapor = async (req, res) => {
       id_semester
     });
 
-    return res.json({
-      sukses: true,
-      data: result
+    if (wantsJson(req)) {
+      return res.json({
+        sukses: true,
+        data: result
+      });
+    }
+
+    return res.render('guru/rapor/index', {
+      title: 'Unggah & Monitoring Kelengkapan Raport — SIMNILAI',
+      daftarKelas,
+      selectedKelas: id_kelas,
+      selectedSemester: id_semester,
+      monitoring: result
     });
   } catch (err) {
     return res.status(err.status || 400).json({

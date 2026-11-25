@@ -1,0 +1,80 @@
+<%
+  const penugasan = typeof daftarPenugasan !== 'undefined' ? daftarPenugasan : [];
+  const semLabel = typeof semesterLabel !== 'undefined' ? semesterLabel : 'Ganjil 2026/2027';
+%>
+<div class="flex flex-col w-full">
+  <div class="px-gutter-desktop py-space-xl max-w-6xl mx-auto w-full space-y-space-xl">
+    <!-- Header Halaman Pilihan Kelas (Bersih & Lapang) -->
+    <div class="flex flex-col gap-1">
+      <div class="flex items-center gap-2 text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+        <span>Input Nilai Siswa</span>
+        <span class="w-1.5 h-1.5 rounded-full bg-[#005338]"></span>
+        <span>Langkah 1 dari 2: Pilih Kelas</span>
+      </div>
+      <h1 class="font-headline-xl text-headline-xl text-on-surface font-bold tracking-tight mt-1">
+        Pilih Kelas &amp; Mata Pelajaran
+      </h1>
+      <p class="font-body-md text-body-md text-text-muted">
+        Pilih salah satu kelas dan mata pelajaran yang Anda ampu pada Semester <%= semLabel %> untuk membuka halaman input nilai siswa.
+      </p>
+    </div>
+
+    <!-- Grid Kartu Pilihan Kelas -->
+    <% if (penugasan.length > 0) { %>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-lg">
+        <% penugasan.forEach(function(p) {
+          const namaKls = p.kelas ? p.kelas.nama.split('—')[0].trim() : ('Kelas #' + p.id_kelas);
+          const tahunKls = p.kelas && p.kelas.nama.includes('—') ? p.kelas.nama.split('—')[1].trim() : '2026/2027';
+          const tingkat = p.kelas ? p.kelas.tingkat : 10;
+          const namaMapel = p.mataPelajaran ? p.mataPelajaran.nama : ('Mapel #' + p.id_mata_pelajaran);
+          const kodeMapel = p.mataPelajaran ? p.mataPelajaran.kode : 'MPL';
+          const kelompokMapel = p.mataPelajaran && p.mataPelajaran.kelompok ? p.mataPelajaran.kelompok : 'Umum';
+          const jmlSiswa = p.jumlah_siswa !== undefined ? p.jumlah_siswa : 5;
+        %>
+          <a
+            href="/nilai?kelas=<%= p.id_kelas %>&mapel=<%= p.id_mata_pelajaran %>&semester=<%= p.id_semester %>"
+            class="group bg-surface-card rounded-xl p-space-xl shadow-sm border border-slate-200/80 hover:border-[#005338] hover:shadow-md transition-all flex flex-col justify-between gap-6"
+          >
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-[#005338] font-label-sm text-label-sm font-bold">
+                  <span class="material-symbols-outlined text-[15px]">menu_book</span>
+                  <span><%= kodeMapel %> • <%= kelompokMapel %></span>
+                </span>
+                <span class="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center text-[#005338] font-numeric-score text-sm font-bold">
+                  <%= tingkat %>
+                </span>
+              </div>
+
+              <div>
+                <h2 class="font-headline-lg text-headline-lg font-bold text-on-surface group-hover:text-[#005338] transition-colors">
+                  <%= namaKls %>
+                </h2>
+                <p class="font-body-md text-body-md text-text-secondary font-medium mt-0.5">
+                  <%= namaMapel %>
+                </p>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
+              <div class="flex items-center gap-1.5 text-text-muted font-body-sm text-body-sm">
+                <span class="material-symbols-outlined text-[17px]">groups</span>
+                <span><%= jmlSiswa %> Siswa • T.A. <%= tahunKls %></span>
+              </div>
+              <span class="inline-flex items-center gap-1 text-[#005338] font-label-md text-label-md font-bold group-hover:translate-x-0.5 transition-transform">
+                <span>Buka Nilai</span>
+                <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+              </span>
+            </div>
+          </a>
+        <% }) %>
+      </div>
+    <% } else { %>
+      <div class="bg-surface-card rounded-xl p-10 text-center border border-slate-200 space-y-2">
+        <span class="material-symbols-outlined text-[36px] text-slate-400">assignment_late</span>
+        <h3 class="font-headline-md text-lg font-bold text-on-surface">Belum Ada Kelas yang Ditugaskan</h3>
+        <p class="text-sm text-text-muted">Akun Anda belum memiliki penugasan mata pelajaran pada semester aktif.</p>
+      </div>
+    <% } %>
+  </div>
+</div>

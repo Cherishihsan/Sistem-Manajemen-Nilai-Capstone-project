@@ -1,0 +1,87 @@
+<%
+  const kelasList = typeof daftarKelas !== 'undefined' ? daftarKelas : [];
+  const tglHariIni = typeof tanggal !== 'undefined' ? tanggal : new Date().toISOString().split('T')[0];
+%>
+<div class="flex flex-col w-full">
+  <div class="px-gutter-desktop py-space-xl max-w-6xl mx-auto w-full space-y-space-xl">
+    <!-- Header Langkah 1: Pilih Kelas Absensi -->
+    <div class="flex flex-col gap-1">
+      <div class="flex items-center gap-2 text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+        <span>Absensi Harian &amp; Rekap</span>
+        <span class="w-1.5 h-1.5 rounded-full bg-[#005338]"></span>
+        <span>Langkah 1 dari 2: Pilih Kelas</span>
+      </div>
+      <h1 class="font-headline-xl text-headline-xl text-on-surface font-bold tracking-tight mt-1">
+        Pilih Kelas untuk Absensi Harian
+      </h1>
+      <p class="font-body-md text-body-md text-text-muted">
+        Pilih rombongan belajar untuk mencatat kehadiran harian siswa atau melihat halaman rekapitulasi kehadiran secara terpisah.
+      </p>
+    </div>
+
+    <!-- Grid Kartu Pilihan Kelas -->
+    <% if (kelasList.length > 0) { %>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-lg">
+        <% kelasList.forEach(function(k) {
+          const namaKls = k.nama ? k.nama.split('—')[0].trim() : ('Kelas #' + k.id_kelas);
+          const tahunKls = k.nama && k.nama.includes('—') ? k.nama.split('—')[1].trim() : '2026/2027';
+          const jmlSiswa = k.jumlah_siswa !== undefined ? k.jumlah_siswa : 5;
+          const sudahDiisi = Boolean(k.sudah_diisi_hari_ini);
+        %>
+          <div class="bg-surface-card rounded-xl p-space-xl shadow-sm border border-slate-200/80 hover:border-[#005338] transition-all flex flex-col justify-between gap-6">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <% if (sudahDiisi) { %>
+                  <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-50 text-[#005338] font-label-sm text-label-sm font-bold">
+                    <span class="material-symbols-outlined text-[15px]">check_circle</span>
+                    <span>Hari Ini Sudah Diisi</span>
+                  </span>
+                <% } else { %>
+                  <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 text-amber-800 font-label-sm text-label-sm font-bold">
+                    <span class="material-symbols-outlined text-[15px]">schedule</span>
+                    <span>Hari Ini Belum Diisi</span>
+                  </span>
+                <% } %>
+                <span class="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center text-[#005338] font-numeric-score text-sm font-bold">
+                  <%= k.tingkat || 10 %>
+                </span>
+              </div>
+
+              <div>
+                <h2 class="font-headline-lg text-headline-lg font-bold text-on-surface">
+                  <%= namaKls %>
+                </h2>
+                <p class="font-body-sm text-body-sm text-text-muted mt-0.5">
+                  <%= jmlSiswa %> Siswa Aktif • Tahun Ajaran <%= tahunKls %>
+                </p>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 flex flex-col gap-2">
+              <a
+                href="/absensi?kelas=<%= k.id_kelas %>&tanggal=<%= tglHariIni %>"
+                class="w-full py-2.5 px-4 rounded-xl bg-[#005338] hover:bg-[#003a26] text-white font-label-md text-label-md font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-sm"
+              >
+                <span class="material-symbols-outlined text-[18px]">how_to_reg</span>
+                <span>Input Absensi Harian</span>
+              </a>
+              <a
+                href="/absensi/rekap?kelas=<%= k.id_kelas %>"
+                class="w-full py-2 px-4 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-[#005338] font-label-md text-label-md font-medium flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <span class="material-symbols-outlined text-[18px]">bar_chart</span>
+                <span>Lihat Rekap Kehadiran</span>
+              </a>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    <% } else { %>
+      <div class="bg-surface-card rounded-xl p-10 text-center border border-slate-200 space-y-2">
+        <span class="material-symbols-outlined text-[36px] text-slate-400">group_off</span>
+        <h3 class="font-headline-md text-lg font-bold text-on-surface">Tidak Ada Kelas Binaan</h3>
+        <p class="text-sm text-text-muted">Akun Anda belum ditugaskan sebagai Wali Kelas pada semester berjalan.</p>
+      </div>
+    <% } %>
+  </div>
+</div>

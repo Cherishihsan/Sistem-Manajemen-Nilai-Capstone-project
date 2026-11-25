@@ -1,11 +1,15 @@
 const AttendanceService = require('../services/AttendanceService');
-const { Kelas, Siswa } = require('../models');
+const { Kelas, Siswa, Absensi } = require('../models');
 
 function wantsJson(req) {
+  const accept = String(req.headers.accept || '');
+  if (accept.includes('text/html')) {
+    return false;
+  }
   return (
     req.path.startsWith('/api/') ||
     req.xhr ||
-    (req.headers.accept && req.headers.accept.includes('application/json'))
+    accept.includes('application/json')
   );
 }
 
@@ -13,23 +17,54 @@ function wantsJson(req) {
 exports.getAbsensi = async (req, res) => {
   try {
     const tanggal = req.query.tanggal || new Date().toISOString().split('T')[0];
-    let idKelas = Number(req.query.kelas || 0);
+    const idKelas = Number(req.query.kelas || 0);
 
-    let daftarKelas = [];
+    let daftarKelasRaw = [];
     if (req.user.role === 'admin') {
-      daftarKelas = await Kelas.findAll({ order: [['nama', 'ASC']] });
+      daftarKelasRaw = await Kelas.findAll({ order: [['nama', 'ASC']] });
     } else if (req.user.role === 'guru') {
-      daftarKelas = await Kelas.findAll({
+      daftarKelasRaw = await Kelas.findAll({
         where: { id_wali_kelas: req.user.id_guru },
         order: [['nama', 'ASC']]
       });
     }
 
-    if (!idKelas && daftarKelas.length > 0) {
-      idKelas = daftarKelas[0].id_kelas;
+    const daftarKelas = await Promise.all(
+      daftarKelasRaw.map(async (k) => {
+        const jmlSiswa = await Siswa.count({ where: { id_kelas: k.id_kelas, status: 'aktif' } });
+        const jmlAbsensi = await Absensi.count({ where: { id_kelas: k.id_kelas, tanggal } });
+        const plain = k.toJSON ? k.toJSON() : k;
+        plain.jumlah_siswa = jmlSiswa;
+        plain.sudah_diisi_hari_ini = jmlAbsensi > 0;
+        return plain;
+      })
+    );
+
+    // HALAMAN 1: Jika belum memilih kelas, tampilkan halaman Pilihan Kelas yang bersih
+    if (!idKelas) {
+      if (wantsJson(req)) {
+        const defaultKlsId = daftarKelas.length > 0 ? daftarKelas[0].id_kelas : 0;
+        const daftarSiswa = defaultKlsId
+          ? await AttendanceService.getClassAttendanceByDate(defaultKlsId, tanggal)
+          : [];
+        return res.json({
+          sukses: true,
+          data: {
+            id_kelas: defaultKlsId,
+            tanggal,
+            daftarSiswa
+          }
+        });
+      }
+      return res.render('guru/absensi/pilih-kelas', {
+        title: 'Pilih Kelas Absensi Harian — SIMNILAI',
+        daftarKelas,
+        tanggal
+      });
     }
 
-    if (req.user.role === 'guru' && idKelas) {
+    // HALAMAN 2A: Setelah kelas dipilih, validasi hak akses & tampilkan tabel input absensi
+    if (req.user.role === 'guru') {
       const allowed = daftarKelas.some((k) => Number(k.id_kelas) === Number(idKelas));
       if (!allowed) {
         return res.status(403).json({
@@ -39,9 +74,8 @@ exports.getAbsensi = async (req, res) => {
       }
     }
 
-    const daftarSiswa = idKelas
-      ? await AttendanceService.getClassAttendanceByDate(idKelas, tanggal)
-      : [];
+    const kelasObj = daftarKelas.find((k) => Number(k.id_kelas) === Number(idKelas));
+    const daftarSiswa = await AttendanceService.getClassAttendanceByDate(idKelas, tanggal);
 
     if (wantsJson(req)) {
       return res.json({
@@ -55,9 +89,10 @@ exports.getAbsensi = async (req, res) => {
     }
 
     return res.render('guru/absensi/index', {
-      title: 'Absensi Harian Kelas — SIMNILAI',
+      title: `Absensi Harian ${kelasObj ? kelasObj.nama : ''} — SIMNILAI`,
       daftarKelas,
       selectedKelas: idKelas,
+      namaKelas: kelasObj ? kelasObj.nama : `Kelas #${idKelas}`,
       tanggal,
       daftarSiswa
     });
@@ -75,7 +110,6 @@ exports.postAbsensi = async (req, res) => {
 
     let entries = req.body.entries;
     if (!Array.isArray(entries) && req.body.status && typeof req.body.status === 'object') {
-      // Transformasi dari form HTML (status[id_siswa], keterangan[id_siswa])
       entries = Object.keys(req.body.status).map((idSiswa) => ({
         id_siswa: Number(idSiswa),
         status: req.body.status[idSiswa],
@@ -112,7 +146,7 @@ exports.postAbsensi = async (req, res) => {
   }
 };
 
-// GET /absensi/rekap?kelas=&bulan= (Sesuai peran) — FR-06
+// GET /absensi/rekap?kelas=&bulan= (Sesuai peran) — FR-06 (Halaman 2B Terpisah)
 exports.getRekapAbsensi = async (req, res) => {
   try {
     let id_kelas = req.query.kelas ? Number(req.query.kelas) : null;
@@ -144,9 +178,13 @@ exports.getRekapAbsensi = async (req, res) => {
             pesan: 'Akses Ditolak: Anda hanya dapat melihat rekap absensi kelas binaan Anda.'
           });
         }
+      } else if (!wantsJson(req)) {
+        return res.redirect('/absensi');
       } else if (kelasWali.length > 0) {
         id_kelas = kelasWali[0].id_kelas;
       }
+    } else if (req.user.role === 'admin' && !id_kelas && !wantsJson(req)) {
+      return res.redirect('/absensi');
     }
 
     const recap = await AttendanceService.getAttendanceRecap({
@@ -157,9 +195,19 @@ exports.getRekapAbsensi = async (req, res) => {
       tanggal_selesai: req.query.tanggal_selesai
     });
 
-    return res.json({
-      sukses: true,
-      data: recap
+    if (wantsJson(req)) {
+      return res.json({
+        sukses: true,
+        data: recap
+      });
+    }
+
+    const kelasObj = id_kelas ? await Kelas.findByPk(id_kelas) : null;
+    return res.render('guru/absensi/rekap', {
+      title: `Rekap Kehadiran ${kelasObj ? kelasObj.nama : ''} — SIMNILAI`,
+      selectedKelas: id_kelas,
+      namaKelas: kelasObj ? kelasObj.nama : `Kelas #${id_kelas}`,
+      rekap: recap
     });
   } catch (err) {
     return res.status(err.status || 500).json({ sukses: false, pesan: err.message });

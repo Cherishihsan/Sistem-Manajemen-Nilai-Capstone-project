@@ -8,6 +8,9 @@
   const semesterList = (master && master.semester) ? master.semester : [];
   const detailKelasList = (master && master.detailKelas) ? master.detailKelas : [];
   const usersList = (master && master.users) ? master.users : [];
+  const komponenNilaiList = (master && master.komponenNilai) ? master.komponenNilai : [];
+  const activeSemObj = semesterList.find(function(sm) { return Number(sm.aktif) === 1; }) || semesterList[0];
+  const activeSemId = activeSemObj ? Number(activeSemObj.id_semester) : 1;
   const csrfVal = typeof csrfToken !== 'undefined' ? csrfToken : '';
 
   const tabClassActive = 'px-3.5 py-2 rounded-lg bg-[#005338] text-white font-label-md text-label-md shadow-sm inline-flex items-center gap-1.5';
@@ -24,9 +27,38 @@
     users: 'Akun Pengguna'
   };
   const currentTabTitle = tabLabelMap[activeTab] || 'Data Master';
+  const queryObj = typeof currentQuery !== 'undefined' ? currentQuery : {};
+  const selectedMasterKelas = queryObj.kelas ? String(queryObj.kelas) : '';
+  const needsClassStep = (activeTab === 'siswa' || activeTab === 'penugasan');
+  const isStep1PilihKelas = needsClassStep && !selectedMasterKelas;
+  const activeKelasObj = (selectedMasterKelas && selectedMasterKelas !== 'semua')
+    ? kelasList.find(function(k) { return String(k.id_kelas) === selectedMasterKelas; })
+    : null;
+  const filteredSiswaList = (selectedMasterKelas && selectedMasterKelas !== 'semua')
+    ? siswaList.filter(function(s) { return String(s.id_kelas) === selectedMasterKelas; })
+    : siswaList;
+  const filteredDetailKelasList = (selectedMasterKelas && selectedMasterKelas !== 'semua')
+    ? detailKelasList.filter(function(dk) { return String(dk.id_kelas) === selectedMasterKelas; })
+    : detailKelasList;
 %>
 <div class="flex flex-col w-full">
   <div class="px-gutter-desktop py-space-lg flex flex-col gap-space-lg max-w-[1600px] mx-auto w-full">
+    <% if (needsClassStep && !isStep1PilihKelas) { %>
+      <div class="flex items-center justify-between">
+        <a
+          href="/admin/master?tab=<%= activeTab %>"
+          class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#005338] transition-colors"
+        >
+          <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+          <span>Kembali ke Pilihan Kelas</span>
+        </a>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-[#005338] text-xs font-bold uppercase tracking-wider">
+          <span class="material-symbols-outlined text-[14px]">looks_two</span>
+          <span>Langkah 2 dari 2 • <%= activeKelasObj ? ('Kelas ' + activeKelasObj.nama) : 'Semua Kelas' %></span>
+        </span>
+      </div>
+    <% } %>
+
     <!-- Header Section -->
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
       <div class="flex flex-col gap-1">
@@ -34,10 +66,19 @@
           <span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">Administrasi Akademik</span>
           <span class="w-1 h-1 rounded-full bg-outline-variant"></span>
           <span class="font-label-sm text-label-sm uppercase tracking-wider text-[#005338] font-bold"><%= currentTabTitle %></span>
+          <% if (activeKelasObj) { %>
+            <span class="px-2 py-0.5 rounded-md bg-[#005338] text-white text-xs font-bold">Kelas <%= activeKelasObj.nama %></span>
+          <% } %>
         </div>
-        <h1 class="font-headline-xl text-headline-xl text-text-primary tracking-tight">Manajemen <%= currentTabTitle %></h1>
+        <h1 class="font-headline-xl text-headline-xl text-text-primary tracking-tight">
+          <%= isStep1PilihKelas ? ('Pilih Kelas — ' + currentTabTitle) : ('Manajemen ' + currentTabTitle) %>
+        </h1>
         <p class="font-body-md text-body-md text-text-secondary max-w-3xl">
-          Kelola basis data identitas pengguna, guru pengajar, peserta didik, orang tua, rombongan belajar, mata pelajaran, dan semester SMAN 1 Nusantara.
+          <% if (isStep1PilihKelas) { %>
+            Pilih kelas terlebih dahulu untuk menampilkan dan mengelola <%= currentTabTitle.toLowerCase() %> agar tampilan lebih ringkas dan fokus.
+          <% } else { %>
+            Kelola basis data <%= currentTabTitle.toLowerCase() %> SMAN 1 Nusantara.
+          <% } %>
         </p>
       </div>
       <!-- Action Buttons -->
@@ -49,44 +90,72 @@
       </div>
     </div>
 
-    <!-- Category Tabs Bar (Tombol Terpisah) -->
-    <div class="bg-surface-container-lowest p-2 rounded-xl overflow-x-auto shadow-sm border border-slate-100">
-      <div class="flex items-center gap-2 overflow-x-auto">
-        <a href="/admin/master?tab=guru" class="<%= activeTab === 'guru' ? tabClassActive : tabClassInactive %>">
-          <span class="material-symbols-outlined text-[17px]">badge</span>
-          <span>Data Guru (<%= guruList.length %>)</span>
-        </a>
-        <a href="/admin/master?tab=siswa" class="<%= activeTab === 'siswa' ? tabClassActive : tabClassInactive %>">
-          <span class="material-symbols-outlined text-[17px]">groups</span>
-          <span>Data Siswa (<%= siswaList.length %>)</span>
-        </a>
-        <a href="/admin/master?tab=kelas" class="<%= activeTab === 'kelas' ? tabClassActive : tabClassInactive %>">
-          <span class="material-symbols-outlined text-[17px]">meeting_room</span>
-          <span>Data Kelas &amp; Wali (<%= kelasList.length %>)</span>
-        </a>
-        <a href="/admin/master?tab=mapel" class="<%= activeTab === 'mapel' ? tabClassActive : tabClassInactive %>">
-          <span class="material-symbols-outlined text-[17px]">menu_book</span>
-          <span>Data Mapel (<%= mapelList.length %>)</span>
-        </a>
-        <a href="/admin/master?tab=semester" class="<%= activeTab === 'semester' ? tabClassActive : tabClassInactive %>">
-          <span class="material-symbols-outlined text-[17px]">calendar_month</span>
-          <span>Data Semester (<%= semesterList.length %>)</span>
-        </a>
-        <a href="/admin/master?tab=ortu" class="<%= activeTab === 'ortu' ? tabClassActive : tabClassInactive %>">
-          <span class="material-symbols-outlined text-[17px]">family_restroom</span>
-          <span>Data Orang Tua (<%= ortuList.length %>)</span>
-        </a>
-        <a href="/admin/master?tab=penugasan" class="<%= activeTab === 'penugasan' ? tabClassActive : tabClassInactive %>">
-          <span class="material-symbols-outlined text-[17px]">assignment_ind</span>
-          <span>Penugasan Mapel (<%= detailKelasList.length %>)</span>
-        </a>
-        <a href="/admin/master?tab=users" class="<%= activeTab === 'users' ? tabClassActive : tabClassInactive %>">
-          <span class="material-symbols-outlined text-[17px]">manage_accounts</span>
-          <span>Data Akun (<%= usersList.length %>)</span>
+    <% if (isStep1PilihKelas) { %>
+      <!-- Langkah 1: Kartu Pilihan Kelas untuk Data Siswa / Penugasan Guru Mapel -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <% kelasList.forEach(function(k) {
+          const countItems = activeTab === 'siswa'
+            ? siswaList.filter(function(s) { return Number(s.id_kelas) === Number(k.id_kelas); }).length
+            : detailKelasList.filter(function(dk) { return Number(dk.id_kelas) === Number(k.id_kelas); }).length;
+          const unitLabel = activeTab === 'siswa' ? 'Siswa' : 'Mapel Ditugaskan';
+        %>
+          <a
+            href="/admin/master?tab=<%= activeTab %>&kelas=<%= k.id_kelas %>"
+            class="group bg-white rounded-2xl p-5 border border-slate-200 hover:border-[#005338] hover:shadow-md transition-all flex flex-col justify-between gap-4"
+          >
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="w-11 h-11 rounded-xl bg-emerald-50 text-[#005338] group-hover:bg-[#005338] group-hover:text-white flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-[24px]"><%= activeTab === 'siswa' ? 'groups' : 'assignment_ind' %></span>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-[#005338] text-xs font-bold">
+                  <%= countItems %> <%= unitLabel %>
+                </span>
+              </div>
+              <div class="pt-1">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Rombongan Belajar</div>
+                <h2 class="text-lg font-bold text-slate-900 group-hover:text-[#005338] transition-colors">
+                  Kelas <%= k.nama %> <span class="text-slate-400 font-normal">(<%= k.tahun_ajaran %>)</span>
+                </h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                  Wali Kelas: <strong><%= (k.waliKelas && k.waliKelas.user) ? k.waliKelas.user.nama : 'Belum Ditentukan' %></strong>
+                </p>
+              </div>
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-[#005338]">
+              <span>Buka <%= currentTabTitle %> Kelas Ini</span>
+              <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
+            </div>
+          </a>
+        <% }) %>
+
+        <!-- Kartu Tampilkan Semua Kelas -->
+        <a
+          href="/admin/master?tab=<%= activeTab %>&kelas=semua"
+          class="group bg-slate-50 rounded-2xl p-5 border border-dashed border-slate-300 hover:border-[#005338] hover:bg-white hover:shadow-md transition-all flex flex-col justify-between gap-4"
+        >
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="w-11 h-11 rounded-xl bg-slate-200/70 text-slate-700 group-hover:bg-[#005338] group-hover:text-white flex items-center justify-center transition-colors">
+                <span class="material-symbols-outlined text-[24px]">view_list</span>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 text-xs font-bold">
+                Total <%= activeTab === 'siswa' ? siswaList.length + ' Siswa' : detailKelasList.length + ' Penugasan' %>
+              </span>
+            </div>
+            <div class="pt-1">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Gabungan Seluruh Kelas</div>
+              <h2 class="text-lg font-bold text-slate-900 group-hover:text-[#005338] transition-colors">Tampilkan Semua Kelas</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Lihat seluruh data <%= currentTabTitle.toLowerCase() %> lintas kelas dalam satu tabel.</p>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-slate-200/70 flex items-center justify-between text-xs font-semibold text-[#005338]">
+            <span>Buka Tabel Gabungan</span>
+            <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
+          </div>
         </a>
       </div>
-    </div>
-
+    <% } else { %>
     <!-- Filter & Search Toolbar Card -->
     <div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm border border-slate-100 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-space-md">
       <div class="relative flex-1 max-w-md">
@@ -100,7 +169,7 @@
         />
       </div>
       <div class="flex items-center gap-space-sm text-label-sm text-text-secondary">
-        <span>Modul Aktif: <strong class="text-[#005338] uppercase"><%= currentTabTitle %></strong></span>
+        <span>Modul Aktif: <strong class="text-[#005338] uppercase"><%= currentTabTitle %><%= activeKelasObj ? (' • Kelas ' + activeKelasObj.nama) : '' %></strong></span>
       </div>
     </div>
 
@@ -208,7 +277,7 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
-              <% siswaList.forEach(function(s) { %>
+              <% filteredSiswaList.forEach(function(s) { %>
                 <tr class="hover:bg-surface-container-low transition-colors">
                   <td class="px-4 py-3.5 font-numeric-table text-text-secondary"><%= s.nis %> / <%= s.nisn || '-' %></td>
                   <td class="px-4 py-3.5 font-semibold text-text-primary"><%= s.nama %></td>
@@ -266,6 +335,7 @@
                 <th class="px-4 py-3 font-semibold">Nama Rombongan Belajar</th>
                 <th class="px-4 py-3 font-semibold">Tingkat</th>
                 <th class="px-4 py-3 font-semibold">Wali Kelas</th>
+                <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
@@ -275,6 +345,37 @@
                   <td class="px-4 py-3.5 font-semibold"><%= k.nama %></td>
                   <td class="px-4 py-3.5">Kelas <%= k.tingkat %></td>
                   <td class="px-4 py-3.5"><%= (k.waliKelas && k.waliKelas.user) ? k.waliKelas.user.nama : '-' %></td>
+                  <td class="px-4 py-3.5 text-right">
+                    <div class="inline-flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onclick="openEditKelasModal(this)"
+                        data-id-kelas="<%= k.id_kelas %>"
+                        data-nama="<%= k.nama || '' %>"
+                        data-tingkat="<%= k.tingkat || 10 %>"
+                        data-id-wali-kelas="<%= k.id_wali_kelas || '' %>"
+                        class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                      >
+                        <span class="material-symbols-outlined text-[15px]">edit</span>
+                        <span>Edit</span>
+                      </button>
+                      <form
+                        action="/admin/master/kelas/delete/<%= k.id_kelas %>"
+                        method="POST"
+                        class="inline"
+                        onsubmit="return confirm('Yakin ingin menghapus kelas <%= String(k.nama || '').replace(/'/g, '') %>?');"
+                      >
+                        <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+                        <button
+                          type="submit"
+                          class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                        >
+                          <span class="material-symbols-outlined text-[15px]">delete</span>
+                          <span>Hapus</span>
+                        </button>
+                      </form>
+                    </div>
+                  </td>
                 </tr>
               <% }) %>
             </tbody>
@@ -286,14 +387,79 @@
                 <th class="px-4 py-3 font-semibold">Kode Mapel</th>
                 <th class="px-4 py-3 font-semibold">Nama Mata Pelajaran</th>
                 <th class="px-4 py-3 font-semibold">Kelompok Kurikulum</th>
+                <th class="px-4 py-3 font-semibold">Komponen &amp; Bobot Nilai (Semester Aktif)</th>
+                <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
-              <% mapelList.forEach(function(m) { %>
+              <% mapelList.forEach(function(m) {
+                const kompMapel = komponenNilaiList.filter(function(k) {
+                  return Number(k.id_mata_pelajaran) === Number(m.id_mata_pelajaran) && Number(k.id_semester) === activeSemId;
+                });
+                const kompJson = JSON.stringify(kompMapel.map(function(k) {
+                  return { id: k.id_komponen_nilai, nama: k.nama, bobot: Number(k.bobot) };
+                }));
+              %>
                 <tr class="hover:bg-surface-container-low transition-colors">
                   <td class="px-4 py-3.5 font-numeric-table font-bold text-[#005338]"><%= m.kode %></td>
                   <td class="px-4 py-3.5 font-semibold"><%= m.nama %></td>
                   <td class="px-4 py-3.5"><%= m.kelompok || '-' %></td>
+                  <td class="px-4 py-3.5">
+                    <% if (kompMapel.length > 0) { %>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <% kompMapel.forEach(function(k) { %>
+                          <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-[#005338] text-xs font-semibold">
+                            <%= k.nama %>: <%= Number(k.bobot) %>%
+                          </span>
+                        <% }) %>
+                      </div>
+                    <% } else { %>
+                      <span class="text-xs text-slate-400">Default (Tugas 20% • UTS 35% • PAS 45%)</span>
+                    <% } %>
+                  </td>
+                  <td class="px-4 py-3.5 text-right">
+                    <div class="inline-flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onclick="openAturBobotMapelModal(this)"
+                        data-id-mapel="<%= m.id_mata_pelajaran %>"
+                        data-nama-mapel="<%= m.nama || '' %>"
+                        data-id-semester="<%= activeSemId %>"
+                        data-komponen="<%= kompJson %>"
+                        class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-[#005338] hover:bg-emerald-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                      >
+                        <span class="material-symbols-outlined text-[15px]">tune</span>
+                        <span>Atur Bobot</span>
+                      </button>
+                      <button
+                        type="button"
+                        onclick="openEditMapelModal(this)"
+                        data-id-mapel="<%= m.id_mata_pelajaran %>"
+                        data-kode="<%= m.kode || '' %>"
+                        data-nama="<%= m.nama || '' %>"
+                        data-kelompok="<%= m.kelompok || '' %>"
+                        class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                      >
+                        <span class="material-symbols-outlined text-[15px]">edit</span>
+                        <span>Edit</span>
+                      </button>
+                      <form
+                        action="/admin/master/mapel/delete/<%= m.id_mata_pelajaran %>"
+                        method="POST"
+                        class="inline"
+                        onsubmit="return confirm('Yakin ingin menghapus mata pelajaran <%= String(m.nama || '').replace(/'/g, '') %>?');"
+                      >
+                        <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+                        <button
+                          type="submit"
+                          class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                        >
+                          <span class="material-symbols-outlined text-[15px]">delete</span>
+                          <span>Hapus</span>
+                        </button>
+                      </form>
+                    </div>
+                  </td>
                 </tr>
               <% }) %>
             </tbody>
@@ -306,6 +472,7 @@
                 <th class="px-4 py-3 font-semibold">Email Notifikasi</th>
                 <th class="px-4 py-3 font-semibold">No. HP</th>
                 <th class="px-4 py-3 font-semibold">Anak Terhubung (1:M)</th>
+                <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
@@ -321,6 +488,37 @@
                       -
                     <% } %>
                   </td>
+                  <td class="px-4 py-3.5 text-right">
+                    <div class="inline-flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onclick="openEditOrtuModal(this)"
+                        data-id-ortu="<%= o.id_orang_tua %>"
+                        data-nama="<%= o.nama || '' %>"
+                        data-email="<%= o.email || '' %>"
+                        data-no-hp="<%= o.no_hp || '' %>"
+                        class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                      >
+                        <span class="material-symbols-outlined text-[15px]">edit</span>
+                        <span>Edit</span>
+                      </button>
+                      <form
+                        action="/admin/master/orang-tua/delete/<%= o.id_orang_tua %>"
+                        method="POST"
+                        class="inline"
+                        onsubmit="return confirm('Yakin ingin menghapus data orang tua <%= String(o.nama || '').replace(/'/g, '') %>?');"
+                      >
+                        <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+                        <button
+                          type="submit"
+                          class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                        >
+                          <span class="material-symbols-outlined text-[15px]">delete</span>
+                          <span>Hapus</span>
+                        </button>
+                      </form>
+                    </div>
+                  </td>
                 </tr>
               <% }) %>
             </tbody>
@@ -333,6 +531,7 @@
                 <th class="px-4 py-3 font-semibold">Semester</th>
                 <th class="px-4 py-3 font-semibold">Periode</th>
                 <th class="px-4 py-3 font-semibold">Status Aktif</th>
+                <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
@@ -348,6 +547,39 @@
                       <span class="text-text-muted">Arsip</span>
                     <% } %>
                   </td>
+                  <td class="px-4 py-3.5 text-right">
+                    <div class="inline-flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onclick="openEditSemesterModal(this)"
+                        data-id-semester="<%= sm.id_semester %>"
+                        data-tahun-ajaran="<%= sm.tahun_ajaran || '' %>"
+                        data-semester="<%= sm.semester || 'Ganjil' %>"
+                        data-mulai="<%= sm.mulai ? String(sm.mulai).slice(0, 10) : '' %>"
+                        data-selesai="<%= sm.selesai ? String(sm.selesai).slice(0, 10) : '' %>"
+                        data-aktif="<%= Number(sm.aktif) === 1 ? '1' : '0' %>"
+                        class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                      >
+                        <span class="material-symbols-outlined text-[15px]">edit</span>
+                        <span>Edit</span>
+                      </button>
+                      <form
+                        action="/admin/master/semester/delete/<%= sm.id_semester %>"
+                        method="POST"
+                        class="inline"
+                        onsubmit="return confirm('Yakin ingin menghapus semester <%= sm.semester %> <%= sm.tahun_ajaran %>?');"
+                      >
+                        <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+                        <button
+                          type="submit"
+                          class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                        >
+                          <span class="material-symbols-outlined text-[15px]">delete</span>
+                          <span>Hapus</span>
+                        </button>
+                      </form>
+                    </div>
+                  </td>
                 </tr>
               <% }) %>
             </tbody>
@@ -360,15 +592,48 @@
                 <th class="px-4 py-3 font-semibold">Mata Pelajaran</th>
                 <th class="px-4 py-3 font-semibold">Guru Pengampu</th>
                 <th class="px-4 py-3 font-semibold">Semester</th>
+                <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
-              <% detailKelasList.forEach(function(dk) { %>
+              <% filteredDetailKelasList.forEach(function(dk) { %>
                 <tr class="hover:bg-surface-container-low transition-colors">
                   <td class="px-4 py-3.5 font-semibold"><%= dk.kelas ? dk.kelas.nama : '-' %></td>
                   <td class="px-4 py-3.5"><%= dk.mataPelajaran ? dk.mataPelajaran.nama : '-' %></td>
                   <td class="px-4 py-3.5"><%= (dk.guru && dk.guru.user) ? dk.guru.user.nama : '-' %></td>
                   <td class="px-4 py-3.5"><%= dk.semester ? (dk.semester.semester + ' ' + dk.semester.tahun_ajaran) : '-' %></td>
+                  <td class="px-4 py-3.5 text-right">
+                    <div class="inline-flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onclick="openEditPenugasanModal(this)"
+                        data-id-detail="<%= dk.id_detail_kelas %>"
+                        data-id-guru="<%= dk.id_guru %>"
+                        data-id-kelas="<%= dk.id_kelas %>"
+                        data-id-mapel="<%= dk.id_mata_pelajaran %>"
+                        data-id-semester="<%= dk.id_semester %>"
+                        class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                      >
+                        <span class="material-symbols-outlined text-[15px]">edit</span>
+                        <span>Edit</span>
+                      </button>
+                      <form
+                        action="/admin/master/penugasan/delete/<%= dk.id_detail_kelas %>"
+                        method="POST"
+                        class="inline"
+                        onsubmit="return confirm('Yakin ingin menghapus penugasan guru mata pelajaran ini?');"
+                      >
+                        <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+                        <button
+                          type="submit"
+                          class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                        >
+                          <span class="material-symbols-outlined text-[15px]">delete</span>
+                          <span>Hapus</span>
+                        </button>
+                      </form>
+                    </div>
+                  </td>
                 </tr>
               <% }) %>
             </tbody>
@@ -381,6 +646,7 @@
                 <th class="px-4 py-3 font-semibold">Email Login</th>
                 <th class="px-4 py-3 font-semibold">Role</th>
                 <th class="px-4 py-3 font-semibold">Status Akun</th>
+                <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
@@ -390,9 +656,41 @@
                   <td class="px-4 py-3.5"><%= u.email %></td>
                   <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-label-sm uppercase"><%= u.role %></span></td>
                   <td class="px-4 py-3.5">
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-[#005338] font-label-sm font-semibold">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full <%= u.status_aktif ? 'bg-emerald-50 text-[#005338]' : 'bg-rose-50 text-rose-700' %> font-label-sm font-semibold">
                       <%= u.status_aktif ? 'Aktif' : 'Nonaktif' %>
                     </span>
+                  </td>
+                  <td class="px-4 py-3.5 text-right">
+                    <div class="inline-flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onclick="openEditUserModal(this)"
+                        data-id-users="<%= u.id_users %>"
+                        data-nama="<%= u.nama || '' %>"
+                        data-email="<%= u.email || '' %>"
+                        data-role="<%= u.role || 'guru' %>"
+                        data-status-aktif="<%= u.status_aktif ? '1' : '0' %>"
+                        class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                      >
+                        <span class="material-symbols-outlined text-[15px]">edit</span>
+                        <span>Edit</span>
+                      </button>
+                      <form
+                        action="/admin/master/users/delete/<%= u.id_users %>"
+                        method="POST"
+                        class="inline"
+                        onsubmit="return confirm('Yakin ingin menghapus akun pengguna <%= String(u.nama || '').replace(/'/g, '') %>?');"
+                      >
+                        <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+                        <button
+                          type="submit"
+                          class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                        >
+                          <span class="material-symbols-outlined text-[15px]">delete</span>
+                          <span>Hapus</span>
+                        </button>
+                      </form>
+                    </div>
                   </td>
                 </tr>
               <% }) %>
@@ -401,18 +699,217 @@
         <% } %>
       </div>
     </div>
+    <% } %>
   </div>
 </div>
 
 <!-- Modal Tambah Data Sesuai Tab Aktif -->
-<div id="modal-tambah-master" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+<div id="modal-tambah-master" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
+  <div class="bg-white rounded-xl <%= (activeTab === 'guru' || activeTab === 'siswa') ? 'max-w-lg' : 'max-w-md' %> w-full p-6 shadow-xl space-y-4 my-6">
     <div class="flex items-center justify-between border-b pb-3">
       <h3 class="font-headline-md text-lg font-bold">Tambah <%= currentTabTitle %></h3>
       <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
     </div>
 
-    <% if (activeTab === 'mapel') { %>
+    <% if (activeTab === 'guru') { %>
+      <form action="/users" method="POST" class="space-y-3">
+        <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+        <input type="hidden" name="role" value="guru" />
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Nama Lengkap</label>
+            <input type="text" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Contoh: Dra. Sri Wahyuni, M.Pd." />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Email Akun</label>
+            <input type="email" name="email" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="guru@sekolah.sch.id" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">NIP</label>
+            <input type="text" name="nip" class="w-full rounded-lg border-slate-300 text-sm" placeholder="198501012010011001" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">NUPTK (16 Digit)</label>
+            <input type="text" name="nuptk" maxlength="16" class="w-full rounded-lg border-slate-300 text-sm" placeholder="16 digit NUPTK" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Bidang Keahlian</label>
+            <input type="text" name="bidang_keahlian" class="w-full rounded-lg border-slate-300 text-sm" placeholder="Contoh: Matematika Wajib" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Status Kepegawaian</label>
+            <select name="status_kepegawaian" class="w-full rounded-lg border-slate-300 text-sm">
+              <option value="">-- Pilih Status --</option>
+              <option value="PNS">PNS</option>
+              <option value="PPPK">PPPK</option>
+              <option value="GTT">GTT</option>
+              <option value="GTY">GTY</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Tanggal Masuk</label>
+            <input type="date" name="tanggal_masuk" class="w-full rounded-lg border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">No. HP / Kontak</label>
+            <input type="text" name="no_hp" class="w-full rounded-lg border-slate-300 text-sm" placeholder="0812xxxxxxxx" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Kata Sandi Akun</label>
+          <input type="password" name="password" required class="w-full rounded-lg border-slate-300 text-sm" value="guru123" placeholder="Masukkan kata sandi awal" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Data Guru</button>
+        </div>
+      </form>
+    <% } else if (activeTab === 'siswa') { %>
+      <form action="/siswa" method="POST" class="space-y-3">
+        <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">NIS</label>
+            <input type="text" name="nis" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Contoh: 2026011" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">NISN (10 Digit)</label>
+            <input type="text" name="nisn" maxlength="10" class="w-full rounded-lg border-slate-300 text-sm" placeholder="Contoh: 0012345011" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Nama Lengkap</label>
+          <input type="text" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Nama lengkap siswa" />
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Jenis Kelamin</label>
+            <select name="jenis_kelamin" required class="w-full rounded-lg border-slate-300 text-sm">
+              <option value="L">Laki-laki (L)</option>
+              <option value="P">Perempuan (P)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Tanggal Lahir</label>
+            <input type="date" name="tanggal_lahir" required class="w-full rounded-lg border-slate-300 text-sm" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Kelas</label>
+            <select name="id_kelas" required class="w-full rounded-lg border-slate-300 text-sm">
+              <option value="">-- Pilih Kelas --</option>
+              <% kelasList.forEach(function(k) { %>
+                <option value="<%= k.id_kelas %>"><%= k.nama %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase mb-1">Orang Tua / Wali</label>
+            <select name="id_orang_tua" class="w-full rounded-lg border-slate-300 text-sm">
+              <option value="">-- Pilih Orang Tua / Wali --</option>
+              <% ortuList.forEach(function(o) { %>
+                <option value="<%= o.id_orang_tua %>"><%= o.nama %></option>
+              <% }) %>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Status</label>
+          <select name="status" class="w-full rounded-lg border-slate-300 text-sm">
+            <option value="aktif">Aktif</option>
+            <option value="lulus">Lulus</option>
+            <option value="pindah">Pindah</option>
+            <option value="keluar">Keluar</option>
+          </select>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Data Siswa</button>
+        </div>
+      </form>
+    <% } else if (activeTab === 'ortu') { %>
+      <form action="/admin/master/orang-tua" method="POST" class="space-y-3">
+        <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Nama Orang Tua / Wali</label>
+          <input type="text" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Nama lengkap orang tua/wali" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Email Notifikasi</label>
+          <input type="email" name="email" class="w-full rounded-lg border-slate-300 text-sm" placeholder="ortu@email.com" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">No. HP / Kontak</label>
+          <input type="text" name="no_hp" class="w-full rounded-lg border-slate-300 text-sm" placeholder="0812xxxxxxxx" />
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Orang Tua</button>
+        </div>
+      </form>
+    <% } else if (activeTab === 'penugasan') { %>
+      <form action="/detail-kelas" method="POST" class="space-y-3">
+        <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Guru Pengampu</label>
+          <select name="id_guru" required class="w-full rounded-lg border-slate-300 text-sm">
+            <option value="">-- Pilih Guru --</option>
+            <% guruList.forEach(function(g) { %>
+              <option value="<%= g.id_guru %>"><%= g.user ? g.user.nama : ('Guru #' + g.id_guru) %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Kelas</label>
+          <select name="id_kelas" required class="w-full rounded-lg border-slate-300 text-sm">
+            <option value="">-- Pilih Kelas --</option>
+            <% kelasList.forEach(function(k) { %>
+              <option value="<%= k.id_kelas %>"><%= k.nama %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Mata Pelajaran</label>
+          <select name="id_mata_pelajaran" required class="w-full rounded-lg border-slate-300 text-sm">
+            <option value="">-- Pilih Mata Pelajaran --</option>
+            <% mapelList.forEach(function(m) { %>
+              <option value="<%= m.id_mata_pelajaran %>"><%= m.kode %> — <%= m.nama %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Semester</label>
+          <select name="id_semester" required class="w-full rounded-lg border-slate-300 text-sm">
+            <% semesterList.forEach(function(sm) { %>
+              <option value="<%= sm.id_semester %>" <%= Number(sm.aktif) === 1 ? 'selected' : '' %>><%= sm.semester %> <%= sm.tahun_ajaran %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Penugasan</button>
+        </div>
+      </form>
+    <% } else if (activeTab === 'mapel') { %>
       <form action="/mata-pelajaran" method="POST" class="space-y-3">
         <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
         <div>
@@ -595,7 +1092,12 @@
 
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Status</label>
-        <input type="text" id="edit-siswa-status" name="status" required class="w-full rounded-lg border-slate-300 text-sm" />
+        <select id="edit-siswa-status" name="status" required class="w-full rounded-lg border-slate-300 text-sm">
+          <option value="aktif">Aktif</option>
+          <option value="lulus">Lulus</option>
+          <option value="pindah">Pindah</option>
+          <option value="keluar">Keluar</option>
+        </select>
       </div>
 
       <div class="flex justify-end gap-2 pt-3 border-t">
@@ -681,6 +1183,243 @@
   </div>
 </div>
 
+<!-- Modal Edit Data Kelas & Wali -->
+<div id="modal-edit-kelas" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+    <div class="flex items-center justify-between border-b pb-3">
+      <h3 class="font-headline-md text-lg font-bold">Edit Data Kelas &amp; Wali</h3>
+      <button type="button" onclick="document.getElementById('modal-edit-kelas').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+    </div>
+    <form id="form-edit-kelas" action="" method="POST" class="space-y-3">
+      <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Nama Kelas &amp; Tahun Ajaran</label>
+        <input type="text" id="edit-kelas-nama" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Tingkat</label>
+        <select id="edit-kelas-tingkat" name="tingkat" class="w-full rounded-lg border-slate-300 text-sm">
+          <option value="10">Kelas 10 (X)</option>
+          <option value="11">Kelas 11 (XI)</option>
+          <option value="12">Kelas 12 (XII)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Wali Kelas</label>
+        <select id="edit-kelas-wali" name="id_wali_kelas" class="w-full rounded-lg border-slate-300 text-sm">
+          <option value="">-- Pilih Guru Wali Kelas --</option>
+          <% guruList.forEach(function(g) { %>
+            <option value="<%= g.id_guru %>"><%= g.user ? g.user.nama : ('Guru #' + g.id_guru) %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="document.getElementById('modal-edit-kelas').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Edit Data Mata Pelajaran -->
+<div id="modal-edit-mapel" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+    <div class="flex items-center justify-between border-b pb-3">
+      <h3 class="font-headline-md text-lg font-bold">Edit Mata Pelajaran</h3>
+      <button type="button" onclick="document.getElementById('modal-edit-mapel').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+    </div>
+    <form id="form-edit-mapel" action="" method="POST" class="space-y-3">
+      <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Kode Mata Pelajaran</label>
+        <input type="text" id="edit-mapel-kode" name="kode" required class="w-full rounded-lg border-slate-300 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Nama Mata Pelajaran</label>
+        <input type="text" id="edit-mapel-nama" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Kelompok Kurikulum</label>
+        <input type="text" id="edit-mapel-kelompok" name="kelompok" class="w-full rounded-lg border-slate-300 text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="document.getElementById('modal-edit-mapel').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Edit Data Orang Tua -->
+<div id="modal-edit-ortu" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+    <div class="flex items-center justify-between border-b pb-3">
+      <h3 class="font-headline-md text-lg font-bold">Edit Data Orang Tua / Wali</h3>
+      <button type="button" onclick="document.getElementById('modal-edit-ortu').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+    </div>
+    <form id="form-edit-ortu" action="" method="POST" class="space-y-3">
+      <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Nama Orang Tua / Wali</label>
+        <input type="text" id="edit-ortu-nama" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Email Notifikasi</label>
+        <input type="email" id="edit-ortu-email" name="email" class="w-full rounded-lg border-slate-300 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">No. HP / Kontak</label>
+        <input type="text" id="edit-ortu-no-hp" name="no_hp" class="w-full rounded-lg border-slate-300 text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="document.getElementById('modal-edit-ortu').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Edit Data Semester -->
+<div id="modal-edit-semester" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+    <div class="flex items-center justify-between border-b pb-3">
+      <h3 class="font-headline-md text-lg font-bold">Edit Tahun Ajaran &amp; Semester</h3>
+      <button type="button" onclick="document.getElementById('modal-edit-semester').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+    </div>
+    <form id="form-edit-semester" action="" method="POST" class="space-y-3">
+      <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Tahun Ajaran</label>
+        <input type="text" id="edit-semester-tahun" name="tahun_ajaran" required class="w-full rounded-lg border-slate-300 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Semester</label>
+        <select id="edit-semester-nama" name="semester" class="w-full rounded-lg border-slate-300 text-sm">
+          <option value="Ganjil">Ganjil</option>
+          <option value="Genap">Genap</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Tanggal Mulai</label>
+          <input type="date" id="edit-semester-mulai" name="mulai" class="w-full rounded-lg border-slate-300 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Tanggal Selesai</label>
+          <input type="date" id="edit-semester-selesai" name="selesai" class="w-full rounded-lg border-slate-300 text-sm" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Status Aktif</label>
+        <select id="edit-semester-aktif" name="aktif" class="w-full rounded-lg border-slate-300 text-sm">
+          <option value="1">Semester Aktif</option>
+          <option value="0">Arsip (Tidak Aktif)</option>
+        </select>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="document.getElementById('modal-edit-semester').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Edit Penugasan Guru Mapel -->
+<div id="modal-edit-penugasan" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+    <div class="flex items-center justify-between border-b pb-3">
+      <h3 class="font-headline-md text-lg font-bold">Edit Penugasan Guru Mapel</h3>
+      <button type="button" onclick="document.getElementById('modal-edit-penugasan').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+    </div>
+    <form id="form-edit-penugasan" action="" method="POST" class="space-y-3">
+      <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Guru Pengampu</label>
+        <select id="edit-penugasan-guru" name="id_guru" required class="w-full rounded-lg border-slate-300 text-sm">
+          <% guruList.forEach(function(g) { %>
+            <option value="<%= g.id_guru %>"><%= g.user ? g.user.nama : ('Guru #' + g.id_guru) %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Kelas</label>
+        <select id="edit-penugasan-kelas" name="id_kelas" required class="w-full rounded-lg border-slate-300 text-sm">
+          <% kelasList.forEach(function(k) { %>
+            <option value="<%= k.id_kelas %>"><%= k.nama %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Mata Pelajaran</label>
+        <select id="edit-penugasan-mapel" name="id_mata_pelajaran" required class="w-full rounded-lg border-slate-300 text-sm">
+          <% mapelList.forEach(function(m) { %>
+            <option value="<%= m.id_mata_pelajaran %>"><%= m.kode %> — <%= m.nama %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Semester</label>
+        <select id="edit-penugasan-semester" name="id_semester" required class="w-full rounded-lg border-slate-300 text-sm">
+          <% semesterList.forEach(function(sm) { %>
+            <option value="<%= sm.id_semester %>"><%= sm.semester %> <%= sm.tahun_ajaran %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="document.getElementById('modal-edit-penugasan').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Edit Akun Pengguna (Users) -->
+<div id="modal-edit-user" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+    <div class="flex items-center justify-between border-b pb-3">
+      <h3 class="font-headline-md text-lg font-bold">Edit Akun Pengguna</h3>
+      <button type="button" onclick="document.getElementById('modal-edit-user').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+    </div>
+    <form id="form-edit-user" action="" method="POST" class="space-y-3">
+      <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Nama Lengkap</label>
+        <input type="text" id="edit-user-nama" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Alamat Email</label>
+        <input type="email" id="edit-user-email" name="email" required class="w-full rounded-lg border-slate-300 text-sm" />
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Peran (Role)</label>
+          <select id="edit-user-role" name="role" class="w-full rounded-lg border-slate-300 text-sm">
+            <option value="guru">Guru</option>
+            <option value="siswa">Siswa</option>
+            <option value="orang_tua">Orang Tua</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase mb-1">Status Akun</label>
+          <select id="edit-user-status" name="status_aktif" class="w-full rounded-lg border-slate-300 text-sm">
+            <option value="1">Aktif</option>
+            <option value="0">Nonaktif</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Password Baru (Opsional)</label>
+        <input type="password" id="edit-user-password" name="password" class="w-full rounded-lg border-slate-300 text-sm" placeholder="Kosongkan jika tidak ingin mengubah password" />
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="document.getElementById('modal-edit-user').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script>
   function filterMasterTable() {
     var input = document.getElementById('master-search-input');
@@ -704,7 +1443,7 @@
     document.getElementById('edit-siswa-tanggal-lahir').value = btn.dataset.tanggalLahir || '';
     document.getElementById('edit-siswa-id-kelas').value = btn.dataset.idKelas || '';
     document.getElementById('edit-siswa-id-orang-tua').value = btn.dataset.idOrangTua || '';
-    document.getElementById('edit-siswa-status').value = btn.dataset.status || '';
+    document.getElementById('edit-siswa-status').value = btn.dataset.status || 'aktif';
     document.getElementById('modal-edit-siswa').classList.remove('hidden');
   }
 
@@ -725,11 +1464,131 @@
     document.getElementById('edit-guru-tanggal-masuk').value = btn.dataset.tanggalMasuk || '';
     document.getElementById('edit-guru-no-hp').value = btn.dataset.noHp || '';
     document.getElementById('edit-guru-password').value = '';
-
     document.getElementById('modal-edit-guru').classList.remove('hidden');
   }
 
   function closeEditGuruModal() {
     document.getElementById('modal-edit-guru').classList.add('hidden');
   }
+
+  function openEditKelasModal(btn) {
+    document.getElementById('form-edit-kelas').action = `/admin/master/kelas/update/${btn.dataset.idKelas}`;
+    document.getElementById('edit-kelas-nama').value = btn.dataset.nama || '';
+    document.getElementById('edit-kelas-tingkat').value = btn.dataset.tingkat || '10';
+    document.getElementById('edit-kelas-wali').value = btn.dataset.idWaliKelas || '';
+    document.getElementById('modal-edit-kelas').classList.remove('hidden');
+  }
+
+  function openEditMapelModal(btn) {
+    document.getElementById('form-edit-mapel').action = `/admin/master/mapel/update/${btn.dataset.idMapel}`;
+    document.getElementById('edit-mapel-kode').value = btn.dataset.kode || '';
+    document.getElementById('edit-mapel-nama').value = btn.dataset.nama || '';
+    document.getElementById('edit-mapel-kelompok').value = btn.dataset.kelompok || '';
+    document.getElementById('modal-edit-mapel').classList.remove('hidden');
+  }
+
+  function openAturBobotMapelModal(btn) {
+    document.getElementById('bobot-id-mapel').value = btn.dataset.idMapel || '';
+    document.getElementById('bobot-id-semester').value = btn.dataset.idSemester || '1';
+    document.getElementById('bobot-nama-mapel-label').textContent = btn.dataset.namaMapel || '';
+
+    var list = [];
+    try {
+      list = JSON.parse(btn.dataset.komponen || '[]');
+    } catch (e) {
+      list = [];
+    }
+    if (!list || list.length === 0) {
+      list = [
+        { id: '', nama: 'Tugas', bobot: 20 },
+        { id: '', nama: 'UTS', bobot: 35 },
+        { id: '', nama: 'PAS', bobot: 45 }
+      ];
+    }
+
+    var container = document.getElementById('bobot-rows-container');
+    container.innerHTML = '';
+    list.forEach(function(item) {
+      var row = document.createElement('div');
+      row.className = 'grid grid-cols-12 gap-2 items-center';
+      row.innerHTML =
+        '<input type="hidden" name="comp_id[]" value="' + (item.id || '') + '" />' +
+        '<div class="col-span-7">' +
+          '<input type="text" name="comp_nama[]" value="' + (item.nama || '') + '" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Nama Komponen" />' +
+        '</div>' +
+        '<div class="col-span-5 flex items-center gap-1">' +
+          '<input type="number" name="comp_bobot[]" value="' + (item.bobot !== undefined ? item.bobot : 0) + '" min="0" max="100" step="0.01" required class="w-full rounded-lg border-slate-300 text-sm" />' +
+          '<span class="text-xs font-bold text-slate-500">%</span>' +
+        '</div>';
+      container.appendChild(row);
+    });
+
+    document.getElementById('modal-atur-bobot-mapel').classList.remove('hidden');
+  }
+
+  function openEditOrtuModal(btn) {
+    document.getElementById('form-edit-ortu').action = `/admin/master/orang-tua/update/${btn.dataset.idOrtu}`;
+    document.getElementById('edit-ortu-nama').value = btn.dataset.nama || '';
+    document.getElementById('edit-ortu-email').value = btn.dataset.email || '';
+    document.getElementById('edit-ortu-no-hp').value = btn.dataset.noHp || '';
+    document.getElementById('modal-edit-ortu').classList.remove('hidden');
+  }
+
+  function openEditSemesterModal(btn) {
+    document.getElementById('form-edit-semester').action = `/admin/master/semester/update/${btn.dataset.idSemester}`;
+    document.getElementById('edit-semester-tahun').value = btn.dataset.tahunAjaran || '';
+    document.getElementById('edit-semester-nama').value = btn.dataset.semester || 'Ganjil';
+    document.getElementById('edit-semester-mulai').value = btn.dataset.mulai || '';
+    document.getElementById('edit-semester-selesai').value = btn.dataset.selesai || '';
+    document.getElementById('edit-semester-aktif').value = btn.dataset.aktif || '0';
+    document.getElementById('modal-edit-semester').classList.remove('hidden');
+  }
+
+  function openEditPenugasanModal(btn) {
+    document.getElementById('form-edit-penugasan').action = `/admin/master/penugasan/update/${btn.dataset.idDetail}`;
+    document.getElementById('edit-penugasan-guru').value = btn.dataset.idGuru || '';
+    document.getElementById('edit-penugasan-kelas').value = btn.dataset.idKelas || '';
+    document.getElementById('edit-penugasan-mapel').value = btn.dataset.idMapel || '';
+    document.getElementById('edit-penugasan-semester').value = btn.dataset.idSemester || '';
+    document.getElementById('modal-edit-penugasan').classList.remove('hidden');
+  }
+
+  function openEditUserModal(btn) {
+    document.getElementById('form-edit-user').action = `/admin/master/users/update/${btn.dataset.idUsers}`;
+    document.getElementById('edit-user-nama').value = btn.dataset.nama || '';
+    document.getElementById('edit-user-email').value = btn.dataset.email || '';
+    document.getElementById('edit-user-role').value = btn.dataset.role || 'guru';
+    document.getElementById('edit-user-status').value = btn.dataset.statusAktif || '1';
+    document.getElementById('edit-user-password').value = '';
+    document.getElementById('modal-edit-user').classList.remove('hidden');
+  }
 </script>
+
+<!-- Modal Atur Komponen & Bobot Nilai (Khusus Admin pada Data Mapel) -->
+<div id="modal-atur-bobot-mapel" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl space-y-4">
+    <div class="flex items-center justify-between border-b pb-3">
+      <div>
+        <h3 class="font-headline-md text-lg font-bold">Atur Komponen &amp; Bobot Penilaian</h3>
+        <p class="text-xs text-slate-500">Mata Pelajaran: <strong id="bobot-nama-mapel-label" class="text-[#005338]"></strong></p>
+      </div>
+      <button type="button" onclick="document.getElementById('modal-atur-bobot-mapel').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+    </div>
+
+    <form action="/komponen-nilai" method="POST" class="space-y-3">
+      <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+      <input type="hidden" id="bobot-id-mapel" name="id_mata_pelajaran" value="" />
+      <input type="hidden" id="bobot-id-semester" name="id_semester" value="<%= activeSemId %>" />
+      <input type="hidden" name="redirect_to" value="/admin/master?tab=mapel" />
+
+      <div id="bobot-rows-container" class="space-y-2"></div>
+
+      <p class="text-xs text-slate-500">Total bobot komponen wajib berjumlah tepat <strong>100%</strong>.</p>
+
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="document.getElementById('modal-atur-bobot-mapel').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Bobot</button>
+      </div>
+    </form>
+  </div>
+</div>

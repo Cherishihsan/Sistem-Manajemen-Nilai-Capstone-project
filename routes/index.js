@@ -110,6 +110,81 @@ router.post(
   isAuthenticated,
   isAdmin,
   masterController.deleteSiswa
+);
+
+// CRUD Kelas pada halaman Data Master
+router.post(
+  '/admin/master/kelas/update/:id',
+  isAuthenticated,
+  isAdmin,
+  masterController.updateKelas
+);
+
+router.post(
+  '/admin/master/kelas/delete/:id',
+  isAuthenticated,
+  isAdmin,
+  masterController.deleteKelas
+);
+
+// CRUD Mata Pelajaran pada halaman Data Master
+router.post(
+  '/admin/master/mapel/update/:id',
+  isAuthenticated,
+  isAdmin,
+  masterController.updateMataPelajaran
+);
+
+router.post(
+  '/admin/master/mapel/delete/:id',
+  isAuthenticated,
+  isAdmin,
+  masterController.deleteMataPelajaran
+);
+
+// CRUD Semester pada halaman Data Master
+router.post(
+  '/admin/master/semester/update/:id',
+  isAuthenticated,
+  isAdmin,
+  masterController.updateSemester
+);
+
+router.post(
+  '/admin/master/semester/delete/:id',
+  isAuthenticated,
+  isAdmin,
+  masterController.deleteSemester
+);
+
+// CRUD Penugasan Guru Mapel (detail_kelas) pada halaman Data Master
+router.post(
+  '/admin/master/penugasan/update/:id',
+  isAuthenticated,
+  isAdmin,
+  masterController.updateDetailKelas
+);
+
+router.post(
+  '/admin/master/penugasan/delete/:id',
+  isAuthenticated,
+  isAdmin,
+  masterController.deleteDetailKelas
+);
+
+// CRUD Akun Users pada halaman Data Master
+router.post(
+  '/admin/master/users/update/:id',
+  isAuthenticated,
+  isAdmin,
+  masterController.updateUser
+);
+
+router.post(
+  '/admin/master/users/delete/:id',
+  isAuthenticated,
+  isAdmin,
+  masterController.deleteUser
 ); 
 
 // CRUD /siswa (Admin)
@@ -304,6 +379,13 @@ router.get(
 router.get('/dashboard', isAuthenticated, portalController.getDashboard);
 
 // Laporan & Ekspor Excel (FR-15)
+router.get(
+  '/laporan',
+  isAuthenticated,
+  requireRole('admin', 'guru'),
+  portalController.renderLaporanPage
+);
+
 router.get(
   '/laporan/absensi.xlsx',
   isAuthenticated,

@@ -1,0 +1,213 @@
+<%
+  const kelasList = typeof daftarKelas !== 'undefined' ? daftarKelas : [];
+  const klsSelected = typeof selectedKelas !== 'undefined' ? Number(selectedKelas) : 0;
+  const semSelected = typeof selectedSemester !== 'undefined' ? Number(selectedSemester) : 1;
+  const mon = typeof monitoring !== 'undefined' && monitoring ? monitoring : {
+    total_siswa: 0,
+    sudah_unggah: 0,
+    belum_unggah: 0,
+    persentase_lengkap: 0,
+    daftarSiswa: []
+  };
+  const activeKelasObj = kelasList.find(function(k) { return Number(k.id_kelas) === klsSelected; });
+  const namaKelasTerpilih = activeKelasObj ? activeKelasObj.nama + ' (' + activeKelasObj.tahun_ajaran + ')' : 'Kelas Terpilih';
+  const csrfVal = typeof csrfToken !== 'undefined' ? csrfToken : '';
+  const isWaliKelas = user && user.role === 'guru';
+%>
+<div class="flex flex-col w-full">
+  <div class="px-gutter-desktop py-space-lg space-y-4 max-w-7xl mx-auto w-full">
+    <!-- Navigasi Kembali ke Pilihan Kelas -->
+    <div class="flex items-center justify-between">
+      <a
+        href="/rapor/monitoring"
+        class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#005338] transition-colors"
+      >
+        <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+        <span>Kembali ke Pilihan Kelas</span>
+      </a>
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-[#005338] text-xs font-bold uppercase tracking-wider">
+        <span class="material-symbols-outlined text-[14px]">looks_two</span>
+        <span>Langkah 2 dari 2 • Daftar Raport Siswa</span>
+      </span>
+    </div>
+
+    <!-- Header Ringkas Kelas Terpilih -->
+    <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-2 mb-1">
+          <span class="px-2.5 py-0.5 rounded-md bg-[#005338] text-white text-xs font-bold">
+            Kelas <%= namaKelasTerpilih %>
+          </span>
+          <span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-[#005338] text-xs font-bold">
+            Terunggah: <%= mon.sudah_unggah %> / <%= mon.total_siswa %> Siswa (<%= mon.persentase_lengkap %>%)
+          </span>
+          <% if (mon.belum_unggah > 0) { %>
+            <span class="px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 text-xs font-bold">
+              Belum Lengkap: <%= mon.belum_unggah %> Siswa
+            </span>
+          <% } %>
+        </div>
+        <h1 class="text-xl font-bold text-slate-900">Arsip &amp; Monitoring Dokumen Raport PDF</h1>
+        <p class="text-xs text-slate-500 mt-0.5">
+          Format berkas PDF resmi (maks. 10 MB). Unggahan ulang pada semester yang sama otomatis menggantikan berkas sebelumnya (AC-07).
+        </p>
+      </div>
+    </div>
+
+    <!-- Baris Pencarian & Filter Belum Lengkap -->
+    <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+        <div class="relative w-full md:w-72">
+          <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
+          <input
+            type="text"
+            placeholder="Cari NIS atau nama siswa..."
+            oninput="filterRaporRows(this.value)"
+            class="w-full h-9 pl-9 pr-3 rounded-lg bg-white border-slate-200 text-body-sm focus:ring-2 focus:ring-[#005338]"
+          />
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+          <input type="checkbox" id="filter-belum-lengkap" onchange="toggleBelumLengkap(this)" class="rounded text-[#005338] focus:ring-[#005338]" />
+          <span>Tampilkan Hanya Siswa Belum Memiliki Dokumen (AC-09)</span>
+        </label>
+      </div>
+
+      <!-- Tabel Daftar Siswa & Unggah/Unduh Raport PDF -->
+      <div class="overflow-x-auto">
+        <table id="rapor-monitoring-table" class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-surface-container-low h-11 text-text-muted font-label-sm text-label-sm uppercase tracking-wider">
+              <th class="px-4 py-3 w-12 text-center font-semibold">No</th>
+              <th class="px-4 py-3 w-32 font-semibold">NIS</th>
+              <th class="px-4 py-3 font-semibold">Nama Lengkap Siswa</th>
+              <th class="px-4 py-3 font-semibold">Status Dokumen</th>
+              <th class="px-4 py-3 font-semibold">Waktu Unggah &amp; Catatan</th>
+              <th class="px-4 py-3 text-right font-semibold">Aksi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-body-md">
+            <% mon.daftarSiswa.forEach(function(s, idx) { %>
+              <tr data-lengkap="<%= s.sudah_ada_dokumen ? '1' : '0' %>" class="hover:bg-slate-50 transition-colors">
+                <td class="px-4 py-3.5 text-center font-numeric-table text-slate-500"><%= idx + 1 %></td>
+                <td class="px-4 py-3.5 font-numeric-table text-slate-600"><%= s.nis %></td>
+                <td class="px-4 py-3.5 font-semibold text-on-surface"><%= s.nama %></td>
+                <td class="px-4 py-3.5">
+                  <% if (s.sudah_ada_dokumen) { %>
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-[#005338] font-label-sm font-semibold">
+                      <span class="material-symbols-outlined text-[14px]">check_circle</span>Sudah Diunggah
+                    </span>
+                  <% } else { %>
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-label-sm font-semibold">
+                      <span class="material-symbols-outlined text-[14px]">schedule</span>Belum Ada Dokumen
+                    </span>
+                  <% } %>
+                </td>
+                <td class="px-4 py-3.5 text-xs text-slate-600">
+                  <% if (s.sudah_ada_dokumen) { %>
+                    <div><strong><%= new Date(s.diunggah_pada).toLocaleString('id-ID') %></strong></div>
+                    <div class="text-slate-400"><%= s.keterangan || s.file_pdf %></div>
+                  <% } else { %>
+                    <span class="text-slate-400">-</span>
+                  <% } %>
+                </td>
+                <td class="px-4 py-3.5 text-right">
+                  <div class="inline-flex items-center justify-end gap-1.5">
+                    <% if (s.sudah_ada_dokumen && s.id_rapor) { %>
+                      <a
+                        href="/rapor/<%= s.id_rapor %>/unduh"
+                        class="px-3 py-1.5 rounded-lg bg-emerald-50 text-[#005338] hover:bg-emerald-100 text-xs font-semibold inline-flex items-center gap-1"
+                      >
+                        <span class="material-symbols-outlined text-[15px]">download</span>
+                        <span>Unduh PDF</span>
+                      </a>
+                    <% } %>
+                    <% if (isWaliKelas) { %>
+                      <button
+                        type="button"
+                        onclick="openUploadRaporModal('<%= s.id_siswa %>', '<%= s.nama.replace(/'/g, '') %>', '<%= semSelected %>')"
+                        class="px-3 py-1.5 rounded-lg bg-[#005338] text-white hover:bg-[#003a26] text-xs font-semibold inline-flex items-center gap-1"
+                      >
+                        <span class="material-symbols-outlined text-[15px]">upload_file</span>
+                        <span><%= s.sudah_ada_dokumen ? 'Unggah Ulang' : 'Unggah PDF' %></span>
+                      </button>
+                    <% } %>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Unggah PDF Raport (FR-10, AC-06, AC-07) -->
+<div id="modal-upload-rapor" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+    <div class="flex items-center justify-between border-b pb-3">
+      <h3 class="font-headline-md text-lg font-bold">Unggah Dokumen Raport PDF</h3>
+      <button type="button" onclick="document.getElementById('modal-upload-rapor').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+    </div>
+
+    <form action="/rapor?_csrf=<%= encodeURIComponent(csrfVal) %>" method="POST" enctype="multipart/form-data" class="space-y-3">
+      <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+      <input type="hidden" id="upload-rapor-siswa" name="id_siswa" />
+      <input type="hidden" id="upload-rapor-semester" name="id_semester" value="<%= semSelected %>" />
+      <input type="hidden" name="id_kelas" value="<%= klsSelected %>" />
+
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Nama Siswa</label>
+        <input type="text" id="upload-rapor-nama" disabled class="w-full rounded-lg bg-slate-100 border-slate-200 text-sm font-semibold" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Pilih Berkas PDF (Maks. 10 MB)</label>
+        <input type="file" name="file_pdf" accept="application/pdf,.pdf" required class="w-full text-sm border border-slate-300 rounded-lg p-2" />
+        <p class="text-[11px] text-slate-500 mt-1">Hanya menerima berkas .pdf (application/pdf). Unggahan baru menggantikan berkas lama.</p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold uppercase mb-1">Catatan / Keterangan (Opsional)</label>
+        <input type="text" name="keterangan" class="w-full rounded-lg border-slate-300 text-sm" placeholder="Contoh: Raport Resmi Semester Ganjil 2026/2027" />
+      </div>
+
+      <div class="flex justify-end gap-2 pt-3 border-t">
+        <button type="button" onclick="document.getElementById('modal-upload-rapor').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Unggah PDF</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function openUploadRaporModal(idSiswa, namaSiswa, idSemester) {
+    document.getElementById('upload-rapor-siswa').value = idSiswa;
+    document.getElementById('upload-rapor-nama').value = namaSiswa;
+    document.getElementById('upload-rapor-semester').value = idSemester;
+    document.getElementById('modal-upload-rapor').classList.remove('hidden');
+  }
+
+  function toggleBelumLengkap(cb) {
+    var rows = document.querySelectorAll('#rapor-monitoring-table tbody tr');
+    rows.forEach(function(tr) {
+      if (cb.checked && tr.getAttribute('data-lengkap') === '1') {
+        tr.style.display = 'none';
+      } else {
+        tr.style.display = '';
+      }
+    });
+  }
+
+  function filterRaporRows(q) {
+    var val = String(q || '').toLowerCase();
+    var cb = document.getElementById('filter-belum-lengkap');
+    var onlyIncomplete = cb && cb.checked;
+    var rows = document.querySelectorAll('#rapor-monitoring-table tbody tr');
+    rows.forEach(function(tr) {
+      var textMatch = tr.textContent.toLowerCase().indexOf(val) !== -1;
+      var statusMatch = !onlyIncomplete || tr.getAttribute('data-lengkap') === '0';
+      tr.style.display = (textMatch && statusMatch) ? '' : 'none';
+    });
+  }
+</script>

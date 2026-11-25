@@ -123,7 +123,7 @@
       </div>
 
       <% if (!user || user.role === 'admin' || user.role === 'guru') { %>
-        <a href="/laporan/absensi.xlsx" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= inactiveClass %>">
+        <a href="/laporan" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= pathNow.startsWith('/laporan') ? activeClass : inactiveClass %>">
           <span class="material-symbols-outlined text-[20px]">summarize</span>
           <span>Laporan &amp; Rekap (.xlsx)</span>
         </a>

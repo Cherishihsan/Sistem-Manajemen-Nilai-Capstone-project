@@ -33,7 +33,7 @@ function sendResponse(req, res, statusCode, payload, redirectUrl = null) {
 exports.renderMasterPage = async (req, res) => {
   try {
     const tab = req.query.tab || 'guru';
-    const [guru, siswa, kelas, mapel, orangTua, semester, detailKelas, users] = await Promise.all([
+    const [guru, siswa, kelas, mapel, orangTua, semester, detailKelas, users, komponenNilai] = await Promise.all([
       Guru.findAll({
         include: [{ model: User, as: 'user', attributes: { exclude: ['password'] } }],
         order: [['id_guru', 'ASC']]
@@ -73,6 +73,9 @@ exports.renderMasterPage = async (req, res) => {
       User.findAll({
         attributes: { exclude: ['password'] },
         order: [['id_users', 'ASC']]
+      }),
+      KomponenNilai.findAll({
+        order: [['id_komponen_nilai', 'ASC']]
       })
     ]);
 
@@ -87,7 +90,8 @@ exports.renderMasterPage = async (req, res) => {
         orangTua,
         semester,
         detailKelas,
-        users
+        users,
+        komponenNilai
       }
     });
   } catch (err) {
@@ -159,7 +163,7 @@ exports.createUser = async (req, res) => {
           ? 'Akun dan data guru berhasil dibuat.'
           : 'Akun pengguna berhasil dibuat.'
       },
-      role === 'guru' ? '/admin/master?tab=guru' : '/admin/master'
+      role === 'guru' ? '/admin/master?tab=guru' : '/admin/master?tab=users'
     );
 
   } catch (err) {
@@ -168,7 +172,7 @@ exports.createUser = async (req, res) => {
       res,
       400,
       { sukses: false, pesan: err.message },
-      '/admin/master'
+      '/admin/master?tab=users'
     );
   }
 };
@@ -177,33 +181,33 @@ exports.createUser = async (req, res) => {
 exports.updateUser = async (req, res) => {
   try {
     const user = await User.findByPk(req.params.id);
-    if (!user) return sendResponse(req, res, 404, { sukses: false, pesan: 'Akun tidak ditemukan.' });
+    if (!user) return sendResponse(req, res, 404, { sukses: false, pesan: 'Akun tidak ditemukan.' }, '/admin/master?tab=users');
     const updates = {
       nama: req.body.nama ?? user.nama,
       email: req.body.email ?? user.email,
       role: req.body.role ?? user.role,
       status_aktif: req.body.status_aktif !== undefined ? Number(req.body.status_aktif) : user.status_aktif
     };
-    if (req.body.password) {
+    if (req.body.password && String(req.body.password).trim() !== '') {
       updates.password = bcrypt.hashSync(String(req.body.password), 10);
     }
     await user.update(updates);
     const out = user.toJSON();
     delete out.password;
-    return sendResponse(req, res, 200, { sukses: true, pesan: 'Akun berhasil diperbarui.', data: out }, '/admin/master');
+    return sendResponse(req, res, 200, { sukses: true, pesan: 'Akun berhasil diperbarui.', data: out }, '/admin/master?tab=users');
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/master');
+    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/master?tab=users');
   }
 };
 
 exports.deleteUser = async (req, res) => {
   try {
     const user = await User.findByPk(req.params.id);
-    if (!user) return sendResponse(req, res, 404, { sukses: false, pesan: 'Akun tidak ditemukan.' });
+    if (!user) return sendResponse(req, res, 404, { sukses: false, pesan: 'Akun tidak ditemukan.' }, '/admin/master?tab=users');
     await user.destroy();
-    return sendResponse(req, res, 200, { sukses: true, pesan: 'Akun berhasil dihapus.' }, '/admin/master');
+    return sendResponse(req, res, 200, { sukses: true, pesan: 'Akun berhasil dihapus.' }, '/admin/master?tab=users');
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/master');
+    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/master?tab=users');
   }
 };
 
@@ -370,7 +374,7 @@ exports.createKelas = async (req, res) => {
 exports.updateKelas = async (req, res) => {
   try {
     const kelas = await Kelas.findByPk(req.params.id);
-    if (!kelas) return sendResponse(req, res, 404, { sukses: false, pesan: 'Kelas tidak ditemukan.' });
+    if (!kelas) return sendResponse(req, res, 404, { sukses: false, pesan: 'Kelas tidak ditemukan.' }, '/admin/master?tab=kelas');
     await kelas.update({
       nama: req.body.nama ?? kelas.nama,
       tingkat: req.body.tingkat !== undefined ? Number(req.body.tingkat) : kelas.tingkat,
@@ -381,20 +385,20 @@ exports.updateKelas = async (req, res) => {
             : null
           : kelas.id_wali_kelas
     });
-    return sendResponse(req, res, 200, { sukses: true, pesan: 'Kelas berhasil diperbarui.', data: kelas }, '/admin/kelas');
+    return sendResponse(req, res, 200, { sukses: true, pesan: 'Kelas berhasil diperbarui.', data: kelas }, '/admin/master?tab=kelas');
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/kelas');
+    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/master?tab=kelas');
   }
 };
 
 exports.deleteKelas = async (req, res) => {
   try {
     const kelas = await Kelas.findByPk(req.params.id);
-    if (!kelas) return sendResponse(req, res, 404, { sukses: false, pesan: 'Kelas tidak ditemukan.' });
+    if (!kelas) return sendResponse(req, res, 404, { sukses: false, pesan: 'Kelas tidak ditemukan.' }, '/admin/master?tab=kelas');
     await kelas.destroy();
-    return sendResponse(req, res, 200, { sukses: true, pesan: 'Kelas berhasil dihapus.' }, '/admin/kelas');
+    return sendResponse(req, res, 200, { sukses: true, pesan: 'Kelas berhasil dihapus.' }, '/admin/master?tab=kelas');
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/kelas');
+    return sendResponse(req, res, 400, { sukses: false, pesan: 'Gagal menghapus kelas: ' + err.message }, '/admin/master?tab=kelas');
   }
 };
 
@@ -427,9 +431,10 @@ exports.createSiswa = async (req, res) => {
       id_orang_tua: req.body.id_orang_tua ? Number(req.body.id_orang_tua) : null,
       status: req.body.status || 'aktif'
     });
-    return sendResponse(req, res, 201, { sukses: true, pesan: 'Data siswa berhasil ditambahkan.', data: created }, '/admin/siswa');
+    return sendResponse(req, res, 201, { sukses: true, pesan: 'Data siswa berhasil ditambahkan.', data: created }, `/admin/master?tab=siswa&kelas=${created.id_kelas}`);
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/siswa');
+    const klsParam = req.body.id_kelas ? `&kelas=${req.body.id_kelas}` : '';
+    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, `/admin/master?tab=siswa${klsParam}`);
   }
 };
 
@@ -489,10 +494,11 @@ exports.updateSiswa = async (req, res) => {
         pesan: 'Data siswa berhasil diperbarui.',
         data: siswa
       },
-      '/admin/master?tab=siswa'
+      `/admin/master?tab=siswa&kelas=${siswa.id_kelas}`
     );
 
   } catch (err) {
+    const klsParam = req.body.id_kelas ? `&kelas=${req.body.id_kelas}` : '';
     return sendResponse(
       req,
       res,
@@ -501,7 +507,7 @@ exports.updateSiswa = async (req, res) => {
         sukses: false,
         pesan: err.message
       },
-      '/admin/master?tab=siswa'
+      `/admin/master?tab=siswa${klsParam}`
     );
   }
 };
@@ -523,6 +529,7 @@ exports.deleteSiswa = async (req, res) => {
       );
     }
 
+    const idKelasSiswa = siswa.id_kelas;
     await siswa.destroy();
 
     return sendResponse(
@@ -533,7 +540,7 @@ exports.deleteSiswa = async (req, res) => {
         sukses: true,
         pesan: 'Data siswa berhasil dihapus.'
       },
-      '/admin/master?tab=siswa'
+      `/admin/master?tab=siswa&kelas=${idKelasSiswa}`
     );
 
   } catch (err) {
@@ -568,31 +575,35 @@ exports.createOrangTua = async (req, res) => {
       email: req.body.email || null,
       no_hp: req.body.no_hp || null
     });
-    return sendResponse(req, res, 201, { sukses: true, pesan: 'Data orang tua berhasil ditambahkan.', data: created }, '/admin/orang-tua');
+    return sendResponse(req, res, 201, { sukses: true, pesan: 'Data orang tua berhasil ditambahkan.', data: created }, '/admin/master?tab=ortu');
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/orang-tua');
+    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/master?tab=ortu');
   }
 };
 
 exports.updateOrangTua = async (req, res) => {
   try {
     const ortu = await OrangTua.findByPk(req.params.id);
-    if (!ortu) return sendResponse(req, res, 404, { sukses: false, pesan: 'Data orang tua tidak ditemukan.' });
-    await ortu.update(req.body);
-    return sendResponse(req, res, 200, { sukses: true, pesan: 'Data orang tua berhasil diperbarui.', data: ortu }, '/admin/orang-tua');
+    if (!ortu) return sendResponse(req, res, 404, { sukses: false, pesan: 'Data orang tua tidak ditemukan.' }, '/admin/master?tab=ortu');
+    await ortu.update({
+      nama: req.body.nama ?? ortu.nama,
+      email: req.body.email !== undefined ? (req.body.email || null) : ortu.email,
+      no_hp: req.body.no_hp !== undefined ? (req.body.no_hp || null) : ortu.no_hp
+    });
+    return sendResponse(req, res, 200, { sukses: true, pesan: 'Data orang tua berhasil diperbarui.', data: ortu }, '/admin/master?tab=ortu');
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/orang-tua');
+    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/master?tab=ortu');
   }
 };
 
 exports.deleteOrangTua = async (req, res) => {
   try {
     const ortu = await OrangTua.findByPk(req.params.id);
-    if (!ortu) return sendResponse(req, res, 404, { sukses: false, pesan: 'Data orang tua tidak ditemukan.' });
+    if (!ortu) return sendResponse(req, res, 404, { sukses: false, pesan: 'Data orang tua tidak ditemukan.' }, '/admin/master?tab=ortu');
     await ortu.destroy();
-    return sendResponse(req, res, 200, { sukses: true, pesan: 'Data orang tua berhasil dihapus.' }, '/admin/orang-tua');
+    return sendResponse(req, res, 200, { sukses: true, pesan: 'Data orang tua berhasil dihapus.' }, '/admin/master?tab=ortu');
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/orang-tua');
+    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/master?tab=ortu');
   }
 };
 
@@ -620,22 +631,26 @@ exports.createMataPelajaran = async (req, res) => {
 exports.updateMataPelajaran = async (req, res) => {
   try {
     const mapel = await MataPelajaran.findByPk(req.params.id);
-    if (!mapel) return sendResponse(req, res, 404, { sukses: false, pesan: 'Mata pelajaran tidak ditemukan.' });
-    await mapel.update(req.body);
-    return sendResponse(req, res, 200, { sukses: true, pesan: 'Mata pelajaran berhasil diperbarui.', data: mapel }, '/admin/mapel');
+    if (!mapel) return sendResponse(req, res, 404, { sukses: false, pesan: 'Mata pelajaran tidak ditemukan.' }, '/admin/master?tab=mapel');
+    await mapel.update({
+      kode: req.body.kode ?? mapel.kode,
+      nama: req.body.nama ?? mapel.nama,
+      kelompok: req.body.kelompok !== undefined ? (req.body.kelompok || null) : mapel.kelompok
+    });
+    return sendResponse(req, res, 200, { sukses: true, pesan: 'Mata pelajaran berhasil diperbarui.', data: mapel }, '/admin/master?tab=mapel');
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/mapel');
+    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/master?tab=mapel');
   }
 };
 
 exports.deleteMataPelajaran = async (req, res) => {
   try {
     const mapel = await MataPelajaran.findByPk(req.params.id);
-    if (!mapel) return sendResponse(req, res, 404, { sukses: false, pesan: 'Mata pelajaran tidak ditemukan.' });
+    if (!mapel) return sendResponse(req, res, 404, { sukses: false, pesan: 'Mata pelajaran tidak ditemukan.' }, '/admin/master?tab=mapel');
     await mapel.destroy();
-    return sendResponse(req, res, 200, { sukses: true, pesan: 'Mata pelajaran berhasil dihapus.' }, '/admin/mapel');
+    return sendResponse(req, res, 200, { sukses: true, pesan: 'Mata pelajaran berhasil dihapus.' }, '/admin/master?tab=mapel');
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/mapel');
+    return sendResponse(req, res, 400, { sukses: false, pesan: 'Gagal menghapus mata pelajaran: ' + err.message }, '/admin/master?tab=mapel');
   }
 };
 
@@ -675,7 +690,7 @@ exports.createSemester = async (req, res) => {
 exports.updateSemester = async (req, res) => {
   try {
     const sem = await Semester.findByPk(req.params.id);
-    if (!sem) return sendResponse(req, res, 404, { sukses: false, pesan: 'Semester tidak ditemukan.' });
+    if (!sem) return sendResponse(req, res, 404, { sukses: false, pesan: 'Semester tidak ditemukan.' }, '/admin/master?tab=semester');
 
     const isAktif = req.body.aktif !== undefined ? (Number(req.body.aktif) === 1 ? 1 : 0) : sem.aktif;
     await sequelize.transaction(async (t) => {
@@ -686,27 +701,27 @@ exports.updateSemester = async (req, res) => {
         {
           tahun_ajaran: req.body.tahun_ajaran ?? sem.tahun_ajaran,
           semester: req.body.semester ?? sem.semester,
-          mulai: req.body.mulai !== undefined ? req.body.mulai : sem.mulai,
-          selesai: req.body.selesai !== undefined ? req.body.selesai : sem.selesai,
+          mulai: req.body.mulai !== undefined ? (req.body.mulai || null) : sem.mulai,
+          selesai: req.body.selesai !== undefined ? (req.body.selesai || null) : sem.selesai,
           aktif: isAktif
         },
         { transaction: t }
       );
     });
-    return sendResponse(req, res, 200, { sukses: true, pesan: 'Semester berhasil diperbarui.', data: sem }, '/admin/semester');
+    return sendResponse(req, res, 200, { sukses: true, pesan: 'Semester berhasil diperbarui.', data: sem }, '/admin/master?tab=semester');
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/semester');
+    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/master?tab=semester');
   }
 };
 
 exports.deleteSemester = async (req, res) => {
   try {
     const sem = await Semester.findByPk(req.params.id);
-    if (!sem) return sendResponse(req, res, 404, { sukses: false, pesan: 'Semester tidak ditemukan.' });
+    if (!sem) return sendResponse(req, res, 404, { sukses: false, pesan: 'Semester tidak ditemukan.' }, '/admin/master?tab=semester');
     await sem.destroy();
-    return sendResponse(req, res, 200, { sukses: true, pesan: 'Semester berhasil dihapus.' }, '/admin/semester');
+    return sendResponse(req, res, 200, { sukses: true, pesan: 'Semester berhasil dihapus.' }, '/admin/master?tab=semester');
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, '/admin/semester');
+    return sendResponse(req, res, 400, { sukses: false, pesan: 'Gagal menghapus semester: ' + err.message }, '/admin/master?tab=semester');
   }
 };
 
@@ -731,13 +746,29 @@ exports.listKomponenNilai = async (req, res) => {
 
 exports.saveKomponenNilai = async (req, res) => {
   try {
-    if (Array.isArray(req.body.components)) {
+    let components = req.body.components;
+    if (!Array.isArray(components) && Array.isArray(req.body.comp_nama)) {
+      const ids = Array.isArray(req.body.comp_id) ? req.body.comp_id : [];
+      const bobots = Array.isArray(req.body.comp_bobot) ? req.body.comp_bobot : [];
+      components = req.body.comp_nama.map((nama, idx) => ({
+        id_komponen_nilai: ids[idx] ? Number(ids[idx]) : null,
+        nama,
+        bobot: Number(bobots[idx] || 0)
+      }));
+    }
+    const redirectBack = req.body.redirect_to
+      ? req.body.redirect_to
+      : (req.body.id_kelas
+        ? `/nilai?kelas=${req.body.id_kelas}&mapel=${req.body.id_mata_pelajaran}&semester=${req.body.id_semester}`
+        : null);
+
+    if (Array.isArray(components)) {
       const saved = await GradeService.saveComponents({
         id_mata_pelajaran: req.body.id_mata_pelajaran,
         id_semester: req.body.id_semester,
-        components: req.body.components
+        components
       });
-      return sendResponse(req, res, 200, { sukses: true, pesan: 'Komponen dan bobot nilai berhasil disimpan.', data: saved });
+      return sendResponse(req, res, 200, { sukses: true, pesan: 'Komponen dan bobot nilai berhasil disimpan.', data: saved }, redirectBack);
     }
     const created = await KomponenNilai.create({
       id_mata_pelajaran: Number(req.body.id_mata_pelajaran),
@@ -745,9 +776,14 @@ exports.saveKomponenNilai = async (req, res) => {
       nama: req.body.nama,
       bobot: Number(req.body.bobot || 0)
     });
-    return sendResponse(req, res, 201, { sukses: true, pesan: 'Komponen nilai berhasil dibuat.', data: created });
+    return sendResponse(req, res, 201, { sukses: true, pesan: 'Komponen nilai berhasil dibuat.', data: created }, redirectBack);
   } catch (err) {
-    return sendResponse(req, res, err.status || 400, { sukses: false, pesan: err.message });
+    const redirectBack = req.body.redirect_to
+      ? req.body.redirect_to
+      : (req.body.id_kelas
+        ? `/nilai?kelas=${req.body.id_kelas}&mapel=${req.body.id_mata_pelajaran}&semester=${req.body.id_semester}`
+        : '/nilai');
+    return sendResponse(req, res, err.status || 400, { sukses: false, pesan: err.message }, redirectBack);
   }
 };
 
@@ -792,35 +828,38 @@ exports.createDetailKelas = async (req, res) => {
       id_mata_pelajaran: Number(req.body.id_mata_pelajaran),
       id_semester: Number(req.body.id_semester)
     });
-    return sendResponse(req, res, 201, { sukses: true, pesan: 'Penugasan guru mata pelajaran berhasil disimpan.', data: created });
+    return sendResponse(req, res, 201, { sukses: true, pesan: 'Penugasan guru mata pelajaran berhasil disimpan.', data: created }, `/admin/master?tab=penugasan&kelas=${created.id_kelas}`);
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message });
+    const klsParam = req.body.id_kelas ? `&kelas=${req.body.id_kelas}` : '';
+    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, `/admin/master?tab=penugasan${klsParam}`);
   }
 };
 
 exports.updateDetailKelas = async (req, res) => {
   try {
     const dk = await DetailKelas.findByPk(req.params.id);
-    if (!dk) return sendResponse(req, res, 404, { sukses: false, pesan: 'Penugasan tidak ditemukan.' });
+    if (!dk) return sendResponse(req, res, 404, { sukses: false, pesan: 'Penugasan tidak ditemukan.' }, '/admin/master?tab=penugasan');
     await dk.update({
       id_guru: req.body.id_guru !== undefined ? Number(req.body.id_guru) : dk.id_guru,
       id_kelas: req.body.id_kelas !== undefined ? Number(req.body.id_kelas) : dk.id_kelas,
       id_mata_pelajaran: req.body.id_mata_pelajaran !== undefined ? Number(req.body.id_mata_pelajaran) : dk.id_mata_pelajaran,
       id_semester: req.body.id_semester !== undefined ? Number(req.body.id_semester) : dk.id_semester
     });
-    return sendResponse(req, res, 200, { sukses: true, pesan: 'Penugasan berhasil diperbarui.', data: dk });
+    return sendResponse(req, res, 200, { sukses: true, pesan: 'Penugasan berhasil diperbarui.', data: dk }, `/admin/master?tab=penugasan&kelas=${dk.id_kelas}`);
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message });
+    const klsParam = req.body.id_kelas ? `&kelas=${req.body.id_kelas}` : '';
+    return sendResponse(req, res, 400, { sukses: false, pesan: err.message }, `/admin/master?tab=penugasan${klsParam}`);
   }
 };
 
 exports.deleteDetailKelas = async (req, res) => {
   try {
     const dk = await DetailKelas.findByPk(req.params.id);
-    if (!dk) return sendResponse(req, res, 404, { sukses: false, pesan: 'Penugasan tidak ditemukan.' });
+    if (!dk) return sendResponse(req, res, 404, { sukses: false, pesan: 'Penugasan tidak ditemukan.' }, '/admin/master?tab=penugasan');
+    const idKelasDk = dk.id_kelas;
     await dk.destroy();
-    return sendResponse(req, res, 200, { sukses: true, pesan: 'Penugasan berhasil dihapus.' });
+    return sendResponse(req, res, 200, { sukses: true, pesan: 'Penugasan berhasil dihapus.' }, `/admin/master?tab=penugasan&kelas=${idKelasDk}`);
   } catch (err) {
-    return sendResponse(req, res, 400, { sukses: false, pesan: err.message });
+    return sendResponse(req, res, 400, { sukses: false, pesan: 'Gagal menghapus penugasan: ' + err.message }, '/admin/master?tab=penugasan');
   }
 };

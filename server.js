@@ -14,7 +14,7 @@ async function startServer() {
     // Sync session store
     await sessionStore.sync();
 
-    // Start server
+    // Start server (SIMNILAI v3.0 - Reloaded)
     app.listen(PORT, () => {
       console.log(`Server berjalan di port ${PORT}`);
     });

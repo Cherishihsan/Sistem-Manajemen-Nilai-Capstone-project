@@ -2,10 +2,14 @@ const GradeService = require('../services/GradeService');
 const { Kelas, Semester, DetailKelas, Siswa, MataPelajaran } = require('../models');
 
 function wantsJson(req) {
+  const accept = String(req.headers.accept || '');
+  if (accept.includes('text/html')) {
+    return false;
+  }
   return (
     req.path.startsWith('/api/') ||
     req.xhr ||
-    (req.headers.accept && req.headers.accept.includes('application/json'))
+    accept.includes('application/json')
   );
 }
 
@@ -14,47 +18,41 @@ exports.getNilaiGrid = async (req, res) => {
   try {
     const semAktif = await Semester.findOne({ where: { aktif: 1 } });
     const id_semester = Number(req.query.semester || (semAktif ? semAktif.id_semester : 1));
-    let id_kelas = Number(req.query.kelas || 0);
-    let id_mata_pelajaran = Number(req.query.mapel || 0);
+    const id_kelas = Number(req.query.kelas || 0);
+    const id_mata_pelajaran = Number(req.query.mapel || 0);
 
-    const daftarPenugasan =
+    const daftarPenugasanRaw =
       req.user.role === 'guru'
         ? await DetailKelas.findAll({
             where: { id_guru: req.user.id_guru, id_semester },
             include: [
               { model: Kelas, as: 'kelas' },
               { model: MataPelajaran, as: 'mataPelajaran' }
-            ]
+            ],
+            order: [['id_kelas', 'ASC'], ['id_mata_pelajaran', 'ASC']]
           })
         : await DetailKelas.findAll({
             where: { id_semester },
             include: [
               { model: Kelas, as: 'kelas' },
               { model: MataPelajaran, as: 'mataPelajaran' }
-            ]
+            ],
+            order: [['id_kelas', 'ASC'], ['id_mata_pelajaran', 'ASC']]
           });
 
-    // Jika dibuka dari browser tanpa parameter query, pilihkan penugasan pertama secara otomatis
-    if (!wantsJson(req) && (!id_kelas || !id_mata_pelajaran) && daftarPenugasan.length > 0) {
-      id_kelas = daftarPenugasan[0].id_kelas;
-      id_mata_pelajaran = daftarPenugasan[0].id_mata_pelajaran;
-    }
-
-    if (req.user.role === 'guru' && id_kelas && id_mata_pelajaran) {
-      const kelas = await Kelas.findByPk(id_kelas);
-      const isWaliKelas = kelas && Number(kelas.id_wali_kelas) === Number(req.user.id_guru);
-
-      if (!isWaliKelas) {
-        // AC-05: Jika bukan wali kelas tersebut, guru wajib memiliki penugasan di detail_kelas
-        await GradeService.verifyTeacherAssignment({
-          id_guru: req.user.id_guru,
-          id_kelas,
-          id_mata_pelajaran,
-          id_semester
+    // Hitung jumlah siswa aktif per kelas untuk ditampilkan di kartu pilihan kelas
+    const daftarPenugasan = await Promise.all(
+      daftarPenugasanRaw.map(async (p) => {
+        const jmlSiswa = await Siswa.count({
+          where: { id_kelas: p.id_kelas, status: 'aktif' }
         });
-      }
-    }
+        const plain = p.toJSON ? p.toJSON() : p;
+        plain.jumlah_siswa = jmlSiswa;
+        return plain;
+      })
+    );
 
+    // HALAMAN 1: Jika belum memilih kelas & mapel, tampilkan halaman Pilihan Kelas yang bersih
     if (!id_kelas || !id_mata_pelajaran) {
       if (wantsJson(req)) {
         return res.json({
@@ -67,16 +65,28 @@ exports.getNilaiGrid = async (req, res) => {
           }
         });
       }
-      return res.render('guru/nilai/index', {
-        title: 'Buku & Grid Input Nilai — SIMNILAI',
-        id_kelas: 0,
-        id_mata_pelajaran: 0,
+      return res.render('guru/nilai/pilih-kelas', {
+        title: 'Pilih Kelas & Mata Pelajaran — SIMNILAI',
         id_semester,
-        daftarPenugasan,
-        komponenList: [],
-        totalBobot: 0,
-        rows: []
+        semesterLabel: semAktif ? `${semAktif.semester} ${semAktif.tahun_ajaran}` : 'Ganjil 2026/2027',
+        daftarPenugasan
       });
+    }
+
+    // HALAMAN 2: Setelah kelas & mapel dipilih, verifikasi akses (AC-05) lalu tampilkan Tabel Nilai Siswa
+    const kelasObj = await Kelas.findByPk(id_kelas);
+    const mapelObj = await MataPelajaran.findByPk(id_mata_pelajaran);
+
+    if (req.user.role === 'guru') {
+      const isWaliKelas = kelasObj && Number(kelasObj.id_wali_kelas) === Number(req.user.id_guru);
+      if (!isWaliKelas) {
+        await GradeService.verifyTeacherAssignment({
+          id_guru: req.user.id_guru,
+          id_kelas,
+          id_mata_pelajaran,
+          id_semester
+        });
+      }
     }
 
     const grid = await GradeService.getClassGradeGrid({
@@ -98,10 +108,12 @@ exports.getNilaiGrid = async (req, res) => {
     }
 
     return res.render('guru/nilai/index', {
-      title: 'Buku & Grid Input Nilai — SIMNILAI',
+      title: `Input Nilai ${kelasObj ? kelasObj.nama : ''} — SIMNILAI`,
       id_kelas,
       id_mata_pelajaran,
       id_semester,
+      namaKelas: kelasObj ? kelasObj.nama : `Kelas #${id_kelas}`,
+      namaMapel: mapelObj ? mapelObj.nama : `Mapel #${id_mata_pelajaran}`,
       daftarPenugasan,
       ...grid
     });
@@ -120,7 +132,24 @@ exports.postNilai = async (req, res) => {
     const id_kelas = Number(req.body.id_kelas);
     const id_mata_pelajaran = Number(req.body.id_mata_pelajaran);
     const id_semester = Number(req.body.id_semester);
-    const entries = req.body.entries;
+    let entries = req.body.entries;
+
+    if (!Array.isArray(entries) && req.body.scores && typeof req.body.scores === 'object') {
+      entries = [];
+      for (const [idSiswa, kompObj] of Object.entries(req.body.scores)) {
+        if (kompObj && typeof kompObj === 'object') {
+          for (const [idKomp, val] of Object.entries(kompObj)) {
+            if (val !== '' && val !== null && val !== undefined) {
+              entries.push({
+                id_siswa: Number(idSiswa),
+                id_komponen_nilai: Number(idKomp),
+                nilai: val
+              });
+            }
+          }
+        }
+      }
+    }
 
     const saved = await GradeService.saveGrades({
       id_guru,

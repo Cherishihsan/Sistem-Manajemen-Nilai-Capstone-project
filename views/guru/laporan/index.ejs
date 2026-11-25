@@ -1,122 +1,122 @@
-<div class="card">
-  <h2>Laporan Absensi</h2>
-  <form method="GET" action="" style="display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap; align-items: flex-end;">
-    <div class="form-group" style="flex: 1;">
-      <label class="form-label">Tanggal Mulai</label>
-      <input type="date" name="startDate" class="form-control" value="<%= filters?.startDate || '' %>">
-    </div>
-    <div class="form-group" style="flex: 1;">
-      <label class="form-label">Tanggal Akhir</label>
-      <input type="date" name="endDate" class="form-control" value="<%= filters?.endDate || '' %>">
-    </div>
-    <div class="form-group" style="flex: 1;">
-      <label class="form-label">Kelas</label>
-      <select name="kelas_id" class="form-control">
-        <option value="">Semua Kelas</option>
-        <% if (typeof kelas !== 'undefined' && kelas) { %>
-          <% kelas.forEach(k => { %>
-            <option value="<%= k.id %>" <%= filters?.kelas_id == k.id ? 'selected' : '' %>><%= k.nama_kelas %></option>
-          <% }) %>
-        <% } %>
-      </select>
-    </div>
-    <button type="submit" class="btn btn-primary">Tampilkan Laporan</button>
-  </form>
-
-  <% if (typeof data !== 'undefined' && data && data.length > 0) { %>
-    <div style="display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 15px;">
-      <a href="/guru/laporan/export/excel?startDate=<%= filters?.startDate || '' %>&endDate=<%= filters?.endDate || '' %>&kelas_id=<%= filters?.kelas_id || '' %>" class="btn btn-success">⬇️ Export Excel</a>
-      <a href="/guru/laporan/export/pdf?startDate=<%= filters?.startDate || '' %>&endDate=<%= filters?.endDate || '' %>&kelas_id=<%= filters?.kelas_id || '' %>" class="btn btn-danger">⬇️ Export PDF</a>
-    </div>
-
-    <div style="display: flex; gap: 20px; margin-bottom: 20px; flex-wrap: wrap;">
-      <div style="flex: 1; min-width: 300px;">
-        <canvas id="laporanChart"></canvas>
+<%
+  const kelasList = typeof daftarKelas !== 'undefined' ? daftarKelas : [];
+  const mapelList = typeof daftarMapel !== 'undefined' ? daftarMapel : [];
+  const semAktifLabel = typeof activeSemesterLabel !== 'undefined' ? activeSemesterLabel : 'Ganjil 2026/2027';
+%>
+<div class="flex flex-col w-full">
+  <div class="px-gutter-desktop py-space-lg space-y-6 max-w-5xl mx-auto w-full">
+    <!-- Header Pusat Laporan -->
+    <div class="border-b border-slate-200 pb-4">
+      <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-50 text-[#005338] text-xs font-bold uppercase tracking-wider mb-2">
+        <span class="material-symbols-outlined text-[15px]">summarize</span>
+        <span>Pusat Ekspor Laporan &amp; Rekap (.xlsx)</span>
       </div>
-      <div class="stat-grid" style="flex: 2;">
-        <div class="stat-card badge-hadir">
-          <span class="stat-title">Hadir</span>
-          <span class="stat-value"><%= stats?.hadir || 0 %></span>
+      <h1 class="font-headline-lg text-2xl text-on-surface font-bold tracking-tight">Pilih Parameter &amp; Unduh Laporan Excel</h1>
+      <p class="text-sm text-on-surface-variant mt-1">
+        Pilih kelas, mata pelajaran, atau rentang tanggal terlebih dahulu sebelum mengunduh berkas rekapitulasi resmi berformat Microsoft Excel (<code>.xlsx</code>) pada semester aktif (<strong><%= semAktifLabel %></strong>).
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Kartu 1: Ekspor Rekap Absensi (.xlsx) -->
+      <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between gap-5">
+        <div class="space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-emerald-50 text-[#005338] flex items-center justify-center">
+              <span class="material-symbols-outlined text-[24px]">how_to_reg</span>
+            </div>
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Laporan Kehadiran</span>
+              <h2 class="text-lg font-bold text-slate-900">Rekapitulasi Absensi Siswa (.xlsx)</h2>
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Berisi rekap jumlah kehadiran (Hadir, Sakit, Izin, Alpa) serta persentase kehadiran seluruh siswa pada kelas yang dipilih.
+          </p>
+
+          <form action="/laporan/absensi.xlsx" method="GET" class="space-y-3 pt-1">
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-700 mb-1">1. Pilih Kelas</label>
+              <select name="kelas" required class="w-full h-10 rounded-lg border-slate-300 text-sm focus:ring-[#005338]">
+                <% kelasList.forEach(function(k) { %>
+                  <option value="<%= k.id_kelas %>">Kelas <%= k.nama %> (<%= k.tahun_ajaran %>)</option>
+                <% }) %>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-700 mb-1">2. Tanggal Mulai (Opsional)</label>
+                <input type="date" name="tanggal_mulai" class="w-full h-10 rounded-lg border-slate-300 text-xs focus:ring-[#005338]" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold uppercase text-slate-700 mb-1">3. Tanggal Selesai (Opsional)</label>
+                <input type="date" name="tanggal_selesai" class="w-full h-10 rounded-lg border-slate-300 text-xs focus:ring-[#005338]" />
+              </div>
+            </div>
+
+            <div class="pt-3">
+              <button
+                type="submit"
+                class="w-full px-4 py-2.5 rounded-xl bg-[#005338] text-white hover:bg-[#003a26] text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
+              >
+                <span class="material-symbols-outlined text-[18px]">download</span>
+                <span>Unduh Rekap Absensi (.xlsx)</span>
+              </button>
+            </div>
+          </form>
         </div>
-        <div class="stat-card badge-izin">
-          <span class="stat-title">Izin</span>
-          <span class="stat-value"><%= stats?.izin || 0 %></span>
-        </div>
-        <div class="stat-card badge-sakit">
-          <span class="stat-title">Sakit</span>
-          <span class="stat-value"><%= stats?.sakit || 0 %></span>
-        </div>
-        <div class="stat-card badge-alpa">
-          <span class="stat-title">Alpa</span>
-          <span class="stat-value"><%= stats?.alpa || 0 %></span>
-        </div>
-        <div class="stat-card badge-terlambat">
-          <span class="stat-title">Terlambat</span>
-          <span class="stat-value"><%= stats?.terlambat || 0 %></span>
+      </div>
+
+      <!-- Kartu 2: Ekspor Rekap Nilai (.xlsx) -->
+      <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm flex flex-col justify-between gap-5">
+        <div class="space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-emerald-50 text-[#005338] flex items-center justify-center">
+              <span class="material-symbols-outlined text-[24px]">edit_note</span>
+            </div>
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Laporan Akademik</span>
+              <h2 class="text-lg font-bold text-slate-900">Rekapitulasi Nilai Mata Pelajaran (.xlsx)</h2>
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-600 leading-relaxed">
+            Berisi rincian nilai per komponen (Tugas, UTS, PAS), nilai akhir terbobot, predikat, dan status ketuntasan KKM.
+          </p>
+
+          <form action="/laporan/nilai.xlsx" method="GET" class="space-y-3 pt-1">
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-700 mb-1">1. Pilih Kelas</label>
+              <select name="kelas" required class="w-full h-10 rounded-lg border-slate-300 text-sm focus:ring-[#005338]">
+                <% kelasList.forEach(function(k) { %>
+                  <option value="<%= k.id_kelas %>">Kelas <%= k.nama %> (<%= k.tahun_ajaran %>)</option>
+                <% }) %>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold uppercase text-slate-700 mb-1">2. Pilih Mata Pelajaran</label>
+              <select name="mapel" required class="w-full h-10 rounded-lg border-slate-300 text-sm focus:ring-[#005338]">
+                <% mapelList.forEach(function(m) { %>
+                  <option value="<%= m.id_mata_pelajaran %>"><%= m.nama %> (<%= m.kode %> — KKM <%= m.kkm %>)</option>
+                <% }) %>
+              </select>
+            </div>
+
+            <div class="pt-3">
+              <button
+                type="submit"
+                class="w-full px-4 py-2.5 rounded-xl bg-[#005338] text-white hover:bg-[#003a26] text-xs font-semibold inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
+              >
+                <span class="material-symbols-outlined text-[18px]">download</span>
+                <span>Unduh Rekap Nilai (.xlsx)</span>
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     </div>
-
-    <div class="table-responsive">
-      <table class="table">
-        <thead>
-          <tr>
-            <th>No</th>
-            <th>NIS</th>
-            <th>Nama Murid</th>
-            <th>Kelas</th>
-            <th>H</th>
-            <th>I</th>
-            <th>S</th>
-            <th>A</th>
-            <th>T</th>
-            <th>Total Kehadiran (%)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% data.forEach((row, i) => { %>
-          <tr>
-            <td><%= i + 1 %></td>
-            <td><%= row.nis %></td>
-            <td><%= row.nama %></td>
-            <td><%= row.kelas %></td>
-            <td><%= row.h %></td>
-            <td><%= row.i %></td>
-            <td><%= row.s %></td>
-            <td><%= row.a %></td>
-            <td><%= row.t %></td>
-            <td><%= row.persentase %>%</td>
-          </tr>
-          <% }) %>
-        </tbody>
-      </table>
-    </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script>
-      document.addEventListener('DOMContentLoaded', function() {
-        const ctx = document.getElementById('laporanChart').getContext('2d');
-        new Chart(ctx, {
-          type: 'doughnut',
-          data: {
-            labels: ['Hadir', 'Izin', 'Sakit', 'Alpa', 'Terlambat'],
-            datasets: [{
-              data: [
-                <%= stats?.hadir || 0 %>,
-                <%= stats?.izin || 0 %>,
-                <%= stats?.sakit || 0 %>,
-                <%= stats?.alpa || 0 %>,
-                <%= stats?.terlambat || 0 %>
-              ],
-              backgroundColor: [
-                '#4CAF50', '#2196F3', '#FF9800', '#F44336', '#FFC107'
-              ]
-            }]
-          }
-        });
-      });
-    </script>
-  <% } else if (typeof data !== 'undefined') { %>
-    <p style="text-align: center; margin-top: 20px;">Tidak ada data untuk kriteria tersebut.</p>
-  <% } %>
+  </div>
 </div>
