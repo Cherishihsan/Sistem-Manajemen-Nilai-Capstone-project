@@ -204,7 +204,9 @@ module.exports = {
         return denyAccess(req, res, 400, 'ID Siswa wajib disertakan.');
       }
 
-      const siswa = await Siswa.findByPk(targetSiswaId);
+      const siswa = await Siswa.findByPk(targetSiswaId, {
+        include: [{ model: Kelas, as: 'kelas' }]
+      });
       if (!siswa) {
         return denyAccess(req, res, 404, 'Data siswa tidak ditemukan.');
       }

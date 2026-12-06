@@ -7,7 +7,8 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node seeders/seed.js",
-    "test": "node tests/verify_acceptance_criteria.js"
+    "test": "node tests/verify_acceptance_criteria.js",
+    "test:master": "node tests/verify_admin_master_crud.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

@@ -9,7 +9,10 @@ const {
   MataPelajaran,
   Semester,
   KomponenNilai,
-  DetailKelas
+  DetailKelas,
+  Absensi,
+  Nilai,
+  Rapor
 } = require('../models');
 const GradeService = require('../services/GradeService');
 
@@ -124,7 +127,8 @@ exports.createUser = async (req, res) => {
       bidang_keahlian,
       status_kepegawaian,
       tanggal_masuk,
-      no_hp
+      no_hp,
+      id_wali_kelas
     } = req.body;
 
     await sequelize.transaction(async (t) => {
@@ -141,7 +145,7 @@ exports.createUser = async (req, res) => {
 
       // 2. Jika role guru, buat profil guru juga
       if (role === 'guru') {
-        await Guru.create({
+        const guruBaru = await Guru.create({
           id_users: created.id_users,
           nip: nip || null,
           nuptk: nuptk || null,
@@ -150,6 +154,19 @@ exports.createUser = async (req, res) => {
           tanggal_masuk: tanggal_masuk || null,
           no_hp: no_hp || null
         }, { transaction: t });
+
+        // 3. Opsional: langsung tugaskan guru baru sebagai wali kelas.
+        if (id_wali_kelas) {
+          const idKelas = Number(id_wali_kelas);
+          if (!Number.isInteger(idKelas) || idKelas <= 0) {
+            throw new Error('Kelas wali yang dipilih tidak valid.');
+          }
+          const kelasWali = await Kelas.findByPk(idKelas, { transaction: t });
+          if (!kelasWali) {
+            throw new Error('Kelas wali yang dipilih tidak ditemukan.');
+          }
+          await kelasWali.update({ id_wali_kelas: guruBaru.id_guru }, { transaction: t });
+        }
       }
     });
 
@@ -204,6 +221,23 @@ exports.deleteUser = async (req, res) => {
   try {
     const user = await User.findByPk(req.params.id);
     if (!user) return sendResponse(req, res, 404, { sukses: false, pesan: 'Akun tidak ditemukan.' }, '/admin/master?tab=users');
+
+    // Akun guru memiliki profil dan riwayat akademik; hapus lewat tab Data Guru
+    // agar profil guru ikut terhapus secara terkendali (bukan cascade diam-diam).
+    const profilGuru = await Guru.findOne({ where: { id_users: user.id_users } });
+    if (user.role === 'guru' || profilGuru) {
+      return sendResponse(
+        req,
+        res,
+        400,
+        {
+          sukses: false,
+          pesan: 'Akun guru tidak dapat dihapus dari tab Akun Pengguna. Nonaktifkan akun ini, atau hapus melalui tab Data Guru agar profil dan riwayatnya ikut terkelola.'
+        },
+        '/admin/master?tab=users'
+      );
+    }
+
     await user.destroy();
     return sendResponse(req, res, 200, { sukses: true, pesan: 'Akun berhasil dihapus.' }, '/admin/master?tab=users');
   } catch (err) {
@@ -285,6 +319,26 @@ exports.updateGuru = async (req, res) => {
       }
     }
 
+    // Sinkronkan penugasan wali kelas bila field dikirim dari form edit guru.
+    // Satu guru hanya menjadi wali untuk satu kelas.
+    if (req.body.id_wali_kelas !== undefined) {
+      const idWali = req.body.id_wali_kelas ? Number(req.body.id_wali_kelas) : null;
+      await Kelas.update(
+        { id_wali_kelas: null },
+        { where: { id_wali_kelas: guru.id_guru }, transaction: t }
+      );
+      if (idWali) {
+        if (!Number.isInteger(idWali) || idWali <= 0) {
+          throw new Error('Kelas wali yang dipilih tidak valid.');
+        }
+        const kelasWali = await Kelas.findByPk(idWali, { transaction: t });
+        if (!kelasWali) {
+          throw new Error('Kelas wali yang dipilih tidak ditemukan.');
+        }
+        await kelasWali.update({ id_wali_kelas: guru.id_guru }, { transaction: t });
+      }
+    }
+
     await t.commit();
     return sendResponse(
       req,
@@ -320,7 +374,43 @@ exports.deleteGuru = async (req, res) => {
       );
     }
 
+    // Cegah penghapusan berantai: guru yang masih terhubung ke kelas/penugasan/
+    // nilai/rapor/absensi tidak boleh dihapus, karena relasi DB memakai CASCADE.
+    const [jumlahKelas, jumlahPenugasan, jumlahNilai, jumlahRapor, jumlahAbsensi] = await Promise.all([
+      Kelas.count({ where: { id_wali_kelas: guru.id_guru }, transaction: t }),
+      DetailKelas.count({ where: { id_guru: guru.id_guru }, transaction: t }),
+      Nilai.count({ where: { id_guru: guru.id_guru }, transaction: t }),
+      Rapor.count({ where: { id_guru: guru.id_guru }, transaction: t }),
+      Absensi.count({ where: { id_wali_kelas: guru.id_guru }, transaction: t })
+    ]);
+
+    const keterkaitan = [
+      jumlahKelas && `${jumlahKelas} kelas sebagai wali`,
+      jumlahPenugasan && `${jumlahPenugasan} penugasan mengajar`,
+      jumlahNilai && `${jumlahNilai} nilai`,
+      jumlahRapor && `${jumlahRapor} rapor`,
+      jumlahAbsensi && `${jumlahAbsensi} catatan absensi`
+    ].filter(Boolean);
+
+    if (keterkaitan.length > 0) {
+      await t.rollback();
+      return sendResponse(
+        req,
+        res,
+        400,
+        {
+          sukses: false,
+          pesan: `Data guru tidak dapat dihapus karena masih terkait dengan ${keterkaitan.join(', ')}. Nonaktifkan akun guru ini alih-alih menghapusnya.`
+        },
+        '/admin/master?tab=guru'
+      );
+    }
+
+    const idUsers = guru.id_users;
     await guru.destroy({ transaction: t });
+    if (idUsers) {
+      await User.destroy({ where: { id_users: idUsers }, transaction: t });
+    }
     await t.commit();
     return sendResponse(
       req,
@@ -395,6 +485,34 @@ exports.deleteKelas = async (req, res) => {
   try {
     const kelas = await Kelas.findByPk(req.params.id);
     if (!kelas) return sendResponse(req, res, 404, { sukses: false, pesan: 'Kelas tidak ditemukan.' }, '/admin/master?tab=kelas');
+
+    // Relasi siswa/absensi/penugasan memakai ON DELETE CASCADE: tanpa pengaman,
+    // menghapus satu kelas akan menghapus seluruh data akademik di dalamnya.
+    const [jumlahSiswa, jumlahPenugasan, jumlahAbsensi] = await Promise.all([
+      Siswa.count({ where: { id_kelas: kelas.id_kelas } }),
+      DetailKelas.count({ where: { id_kelas: kelas.id_kelas } }),
+      Absensi.count({ where: { id_kelas: kelas.id_kelas } })
+    ]);
+
+    const keterkaitan = [
+      jumlahSiswa && `${jumlahSiswa} siswa`,
+      jumlahPenugasan && `${jumlahPenugasan} penugasan guru`,
+      jumlahAbsensi && `${jumlahAbsensi} catatan absensi`
+    ].filter(Boolean);
+
+    if (keterkaitan.length > 0) {
+      return sendResponse(
+        req,
+        res,
+        400,
+        {
+          sukses: false,
+          pesan: `Kelas tidak dapat dihapus karena masih memiliki ${keterkaitan.join(', ')}. Pindahkan atau hapus data terkait terlebih dahulu.`
+        },
+        '/admin/master?tab=kelas'
+      );
+    }
+
     await kelas.destroy();
     return sendResponse(req, res, 200, { sukses: true, pesan: 'Kelas berhasil dihapus.' }, '/admin/master?tab=kelas');
   } catch (err) {
@@ -530,6 +648,33 @@ exports.deleteSiswa = async (req, res) => {
     }
 
     const idKelasSiswa = siswa.id_kelas;
+
+    // Siswa yang sudah punya riwayat akademik tidak dihapus permanen; gunakan status.
+    const [jumlahAbsensi, jumlahNilai, jumlahRapor] = await Promise.all([
+      Absensi.count({ where: { id_siswa: siswa.id_siswa } }),
+      Nilai.count({ where: { id_siswa: siswa.id_siswa } }),
+      Rapor.count({ where: { id_siswa: siswa.id_siswa } })
+    ]);
+
+    const keterkaitan = [
+      jumlahAbsensi && `${jumlahAbsensi} catatan absensi`,
+      jumlahNilai && `${jumlahNilai} nilai`,
+      jumlahRapor && `${jumlahRapor} rapor`
+    ].filter(Boolean);
+
+    if (keterkaitan.length > 0) {
+      return sendResponse(
+        req,
+        res,
+        400,
+        {
+          sukses: false,
+          pesan: `Siswa tidak dapat dihapus karena memiliki ${keterkaitan.join(', ')}. Ubah status siswa menjadi "keluar" atau "lulus" agar riwayat tetap tersimpan.`
+        },
+        `/admin/master?tab=siswa&kelas=${idKelasSiswa}`
+      );
+    }
+
     await siswa.destroy();
 
     return sendResponse(
@@ -647,6 +792,26 @@ exports.deleteMataPelajaran = async (req, res) => {
   try {
     const mapel = await MataPelajaran.findByPk(req.params.id);
     if (!mapel) return sendResponse(req, res, 404, { sukses: false, pesan: 'Mata pelajaran tidak ditemukan.' }, '/admin/master?tab=mapel');
+
+    // detail_kelas & komponen_nilai memakai CASCADE, dan komponen_nilai turun ke nilai.
+    const [jumlahPenugasan, jumlahKomponen] = await Promise.all([
+      DetailKelas.count({ where: { id_mata_pelajaran: mapel.id_mata_pelajaran } }),
+      KomponenNilai.count({ where: { id_mata_pelajaran: mapel.id_mata_pelajaran } })
+    ]);
+
+    if (jumlahPenugasan + jumlahKomponen > 0) {
+      return sendResponse(
+        req,
+        res,
+        400,
+        {
+          sukses: false,
+          pesan: `Mata pelajaran tidak dapat dihapus karena masih memiliki ${jumlahPenugasan} penugasan guru dan ${jumlahKomponen} komponen nilai. Hapus data terkait terlebih dahulu.`
+        },
+        '/admin/master?tab=mapel'
+      );
+    }
+
     await mapel.destroy();
     return sendResponse(req, res, 200, { sukses: true, pesan: 'Mata pelajaran berhasil dihapus.' }, '/admin/master?tab=mapel');
   } catch (err) {
@@ -718,6 +883,27 @@ exports.deleteSemester = async (req, res) => {
   try {
     const sem = await Semester.findByPk(req.params.id);
     if (!sem) return sendResponse(req, res, 404, { sukses: false, pesan: 'Semester tidak ditemukan.' }, '/admin/master?tab=semester');
+
+    // detail_kelas, komponen_nilai, dan rapor memakai CASCADE.
+    const [jumlahPenugasan, jumlahKomponen, jumlahRapor] = await Promise.all([
+      DetailKelas.count({ where: { id_semester: sem.id_semester } }),
+      KomponenNilai.count({ where: { id_semester: sem.id_semester } }),
+      Rapor.count({ where: { id_semester: sem.id_semester } })
+    ]);
+
+    if (jumlahPenugasan + jumlahKomponen + jumlahRapor > 0) {
+      return sendResponse(
+        req,
+        res,
+        400,
+        {
+          sukses: false,
+          pesan: `Semester tidak dapat dihapus karena masih memiliki ${jumlahPenugasan} penugasan guru, ${jumlahKomponen} komponen nilai, dan ${jumlahRapor} rapor. Hapus data terkait terlebih dahulu.`
+        },
+        '/admin/master?tab=semester'
+      );
+    }
+
     await sem.destroy();
     return sendResponse(req, res, 200, { sukses: true, pesan: 'Semester berhasil dihapus.' }, '/admin/master?tab=semester');
   } catch (err) {
@@ -791,6 +977,20 @@ exports.deleteKomponenNilai = async (req, res) => {
   try {
     const komp = await KomponenNilai.findByPk(req.params.id);
     if (!komp) return sendResponse(req, res, 404, { sukses: false, pesan: 'Komponen nilai tidak ditemukan.' });
+
+    const jumlahNilai = await Nilai.count({ where: { id_komponen_nilai: komp.id_komponen_nilai } });
+    if (jumlahNilai > 0) {
+      return sendResponse(
+        req,
+        res,
+        400,
+        {
+          sukses: false,
+          pesan: `Komponen nilai tidak dapat dihapus karena sudah memiliki ${jumlahNilai} nilai siswa. Hapus nilai tersebut terlebih dahulu.`
+        }
+      );
+    }
+
     await komp.destroy();
     return sendResponse(req, res, 200, { sukses: true, pesan: 'Komponen nilai berhasil dihapus.' });
   } catch (err) {

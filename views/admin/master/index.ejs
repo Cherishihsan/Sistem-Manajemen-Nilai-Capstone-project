@@ -4,6 +4,12 @@
   const siswaList = (master && master.siswa) ? master.siswa : [];
   const kelasList = (master && master.kelas) ? master.kelas : [];
   const mapelList = (master && master.mapel) ? master.mapel : [];
+  // Kelompok mapel adalah kategori, bukan teks bebas. Gabungkan pilihan standar
+  // dengan nilai yang sudah ada agar data lama tetap bisa diedit.
+  const kelompokMapelOptions = Array.from(new Set(
+    ['Umum', 'MIPA', 'IPS', 'Bahasa', 'Kejuruan', 'Muatan Lokal']
+      .concat(mapelList.map(function(m) { return (m.kelompok || '').trim(); }).filter(Boolean))
+  ));
   const ortuList = (master && master.orangTua) ? master.orangTua : [];
   const semesterList = (master && master.semester) ? master.semester : [];
   const detailKelasList = (master && master.detailKelas) ? master.detailKelas : [];
@@ -14,7 +20,7 @@
   const csrfVal = typeof csrfToken !== 'undefined' ? csrfToken : '';
 
   const tabClassActive = 'px-3.5 py-2 rounded-lg bg-[#005338] text-white font-label-md text-label-md shadow-sm inline-flex items-center gap-1.5';
-  const tabClassInactive = 'px-3.5 py-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-container-low font-label-md text-label-md transition-colors inline-flex items-center gap-1.5';
+  const tabClassInactive = 'px-3.5 py-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] font-label-md text-label-md transition-colors inline-flex items-center gap-1.5';
 
   const tabLabelMap = {
     guru: 'Data Guru',
@@ -40,146 +46,261 @@
   const filteredDetailKelasList = (selectedMasterKelas && selectedMasterKelas !== 'semua')
     ? detailKelasList.filter(function(dk) { return String(dk.id_kelas) === selectedMasterKelas; })
     : detailKelasList;
+
+  // Kelas.nama menyimpan tahun ajaran di belakang em dash, mis. "X IPA 1 — 2026/2027".
+  // Helper ini memisahkan nama kelas dan tahun ajaran agar tidak tampil ganda/kosong.
+  const namaKelasBersih = function(k) {
+    return String((k && k.nama) ? k.nama : '').split('—')[0].trim();
+  };
+  const tahunAjaranKelas = function(k) {
+    const bagian = String((k && k.nama) ? k.nama : '').split('—');
+    const dariNama = bagian.length > 1 ? bagian[1].trim() : '';
+    if (k && k.tahun_ajaran) return String(k.tahun_ajaran).trim();
+    if (dariNama) return dariNama;
+    return activeSemObj ? String(activeSemObj.tahun_ajaran || '').trim() : '';
+  };
 %>
 <div class="flex flex-col w-full">
-  <div class="px-gutter-desktop py-space-lg flex flex-col gap-space-lg max-w-[1600px] mx-auto w-full">
+  <div class="px-4 sm:px-6 py-5 sm:py-7 flex flex-col gap-5 sm:gap-6 max-w-[1600px] mx-auto w-full">
     <% if (needsClassStep && !isStep1PilihKelas) { %>
       <div class="flex items-center justify-between">
         <a
           href="/admin/master?tab=<%= activeTab %>"
-          class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#005338] transition-colors"
+          class="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--brand-on-tint)] transition-colors"
         >
           <span class="material-symbols-outlined text-[16px]">arrow_back</span>
           <span>Kembali ke Pilihan Kelas</span>
         </a>
-        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-[#005338] text-xs font-bold uppercase tracking-wider">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--brand-tint)] text-[var(--brand-on-tint)] text-xs font-bold uppercase tracking-wider">
           <span class="material-symbols-outlined text-[14px]">looks_two</span>
-          <span>Langkah 2 dari 2 • <%= activeKelasObj ? ('Kelas ' + activeKelasObj.nama) : 'Semua Kelas' %></span>
+          <span>Langkah 2 dari 2 • <%= activeKelasObj ? ('Kelas ' + namaKelasBersih(activeKelasObj)) : 'Semua Kelas' %></span>
         </span>
       </div>
     <% } %>
 
     <!-- Header Section -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
-      <div class="flex flex-col gap-1">
-        <div class="inline-flex items-center gap-2">
-          <span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">Administrasi Akademik</span>
-          <span class="w-1 h-1 rounded-full bg-outline-variant"></span>
-          <span class="font-label-sm text-label-sm uppercase tracking-wider text-[#005338] font-bold"><%= currentTabTitle %></span>
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b" style="border-color: var(--border-subtle);">
+      <div class="space-y-1.5 max-w-3xl">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Administrasi Akademik</span>
+          <span class="w-1 h-1 rounded-full" style="background-color: var(--border-strong);"></span>
+          <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--brand-on-tint);"><%= currentTabTitle %></span>
           <% if (activeKelasObj) { %>
-            <span class="px-2 py-0.5 rounded-md bg-[#005338] text-white text-xs font-bold">Kelas <%= activeKelasObj.nama %></span>
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold" style="background-color: var(--brand-primary); color: var(--brand-on-primary);">Kelas <%= namaKelasBersih(activeKelasObj) %></span>
           <% } %>
         </div>
-        <h1 class="font-headline-xl text-headline-xl text-text-primary tracking-tight">
+        <h1
+          class="font-display font-bold tracking-tight"
+          style="font-size: clamp(1.375rem, 1.15rem + 0.9vw, 1.875rem); line-height: 1.25; color: var(--text-primary);"
+        >
           <%= isStep1PilihKelas ? ('Pilih Kelas — ' + currentTabTitle) : ('Manajemen ' + currentTabTitle) %>
         </h1>
-        <p class="font-body-md text-body-md text-text-secondary max-w-3xl">
+        <p class="text-sm leading-relaxed" style="color: var(--text-secondary);">
           <% if (isStep1PilihKelas) { %>
             Pilih kelas terlebih dahulu untuk menampilkan dan mengelola <%= currentTabTitle.toLowerCase() %> agar tampilan lebih ringkas dan fokus.
           <% } else { %>
-            Kelola basis data <%= currentTabTitle.toLowerCase() %> SMAN 1 Nusantara.
+            Kelola basis data <%= currentTabTitle.toLowerCase() %> SMAN 1 Nusantara. Perubahan langsung tersimpan ke basis data sekolah.
           <% } %>
         </p>
       </div>
       <!-- Action Buttons -->
-      <div class="flex flex-wrap items-center gap-space-sm self-start lg:self-center">
-        <button onclick="document.getElementById('modal-tambah-master').classList.remove('hidden')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#005338] text-white font-label-md text-label-md shadow-sm hover:bg-[#003d29] transition-colors" type="button">
-          <span class="material-symbols-outlined text-[18px]">add</span>
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <% if (needsClassStep && !isStep1PilihKelas) { %>
+          <a
+            href="/admin/master?tab=<%= activeTab %>"
+            class="min-h-[44px] px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] motion-safe-transition"
+            style="background-color: var(--bg-surface); border-color: var(--border-strong); color: var(--text-primary);"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+            <span>Pilih Kelas</span>
+          </a>
+        <% } %>
+        <a
+          href="/dashboard"
+          class="min-h-[44px] px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] motion-safe-transition"
+          style="background-color: var(--bg-surface); border-color: var(--border-strong); color: var(--text-primary);"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+          <span>Dashboard</span>
+        </a>
+        <button
+          onclick="document.getElementById('modal-tambah-master').classList.remove('hidden')"
+          class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold hover:opacity-95 active:scale-[0.99] motion-safe-transition"
+          style="background-color: var(--brand-primary); color: var(--brand-on-primary);"
+          type="button"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
           <span>Tambah <%= currentTabTitle %></span>
         </button>
       </div>
     </div>
 
     <% if (isStep1PilihKelas) { %>
-      <!-- Langkah 1: Kartu Pilihan Kelas untuk Data Siswa / Penugasan Guru Mapel -->
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        <% kelasList.forEach(function(k) {
-          const countItems = activeTab === 'siswa'
-            ? siswaList.filter(function(s) { return Number(s.id_kelas) === Number(k.id_kelas); }).length
-            : detailKelasList.filter(function(dk) { return Number(dk.id_kelas) === Number(k.id_kelas); }).length;
-          const unitLabel = activeTab === 'siswa' ? 'Siswa' : 'Mapel Ditugaskan';
-        %>
+      <% if (activeTab === 'siswa') { %>
+        <!-- Langkah 1: Tabel Pilihan Kelas untuk Data Siswa -->
+        <div class="bg-[var(--bg-surface)] rounded-xl shadow-sm border border-[var(--border-subtle)] overflow-hidden">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-b" style="border-color: var(--border-subtle);">
+            <div>
+              <h2 class="text-sm font-bold" style="color: var(--text-primary);">Daftar Kelas</h2>
+              <p class="text-xs mt-0.5" style="color: var(--text-muted);">Pilih kelas untuk melihat detail data siswa.</p>
+            </div>
+            <a
+              href="/admin/master?tab=siswa&kelas=semua"
+              class="min-h-[40px] inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold border hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] motion-safe-transition"
+              style="background-color: var(--bg-subtle); border-color: var(--border-strong); color: var(--text-primary);"
+            >
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">view_list</span>
+              <span>Tampilkan Semua Siswa</span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold" style="background-color: var(--brand-tint); color: var(--brand-on-tint);"><%= siswaList.length %></span>
+            </a>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[var(--bg-subtle)] h-11 text-[var(--text-muted)] font-label-sm text-label-sm uppercase tracking-wider">
+                  <th class="px-4 py-3 font-semibold">Kelas</th>
+                  <th class="px-4 py-3 font-semibold">Tahun Ajaran</th>
+                  <th class="px-4 py-3 font-semibold">Wali Kelas</th>
+                  <th class="px-4 py-3 font-semibold">Jumlah Siswa</th>
+                  <th class="px-4 py-3 font-semibold text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--border-subtle)] text-body-md font-body-md text-[var(--text-primary)]">
+                <% kelasList.forEach(function(k) {
+                  const jumlahSiswa = siswaList.filter(function(s) { return Number(s.id_kelas) === Number(k.id_kelas); }).length;
+                %>
+                  <tr class="hover:bg-[var(--bg-subtle)] transition-colors">
+                    <td class="px-4 py-3.5">
+                      <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-xl bg-[var(--brand-tint)] text-[var(--brand-on-tint)] flex items-center justify-center shrink-0">
+                          <span class="material-symbols-outlined text-[18px]">groups</span>
+                        </div>
+                        <div class="flex flex-col">
+                          <span class="font-semibold text-[var(--text-primary)]">Kelas <%= namaKelasBersih(k) %></span>
+                          <span class="text-xs text-[var(--text-muted)]">Tingkat <%= k.tingkat %></span>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="px-4 py-3.5 text-[var(--text-secondary)]"><%= tahunAjaranKelas(k) || '-' %></td>
+                    <td class="px-4 py-3.5"><%= (k.waliKelas && k.waliKelas.user) ? k.waliKelas.user.nama : 'Belum Ditentukan' %></td>
+                    <td class="px-4 py-3.5">
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold" style="background-color: var(--brand-tint); color: var(--brand-on-tint);">
+                        <span class="material-symbols-outlined text-[14px]">person</span>
+                        <%= jumlahSiswa %> Siswa
+                      </span>
+                    </td>
+                    <td class="px-4 py-3.5 text-right">
+                      <a
+                        href="/admin/master?tab=siswa&kelas=<%= k.id_kelas %>"
+                        class="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold hover:opacity-95 active:scale-[0.99] motion-safe-transition"
+                        style="background-color: var(--brand-primary); color: var(--brand-on-primary);"
+                      >
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
+                        <span>Lihat Detail</span>
+                      </a>
+                    </td>
+                  </tr>
+                <% }) %>
+                <% if (kelasList.length === 0) { %>
+                  <tr>
+                    <td colspan="5" class="px-4 py-10 text-center text-sm text-[var(--text-muted)]">Belum ada data kelas. Tambahkan kelas terlebih dahulu.</td>
+                  </tr>
+                <% } %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      <% } else { %>
+        <!-- Langkah 1: Kartu Pilihan Kelas untuk Penugasan Guru Mapel -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          <% kelasList.forEach(function(k) {
+            const countItems = detailKelasList.filter(function(dk) { return Number(dk.id_kelas) === Number(k.id_kelas); }).length;
+          %>
+            <a
+              href="/admin/master?tab=<%= activeTab %>&kelas=<%= k.id_kelas %>"
+              class="group bg-[var(--bg-surface)] rounded-2xl p-5 border border-[var(--border-subtle)] hover:border-[#005338] hover:shadow-md transition-all flex flex-col justify-between gap-4"
+            >
+              <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                  <div class="w-11 h-11 rounded-xl bg-[var(--brand-tint)] text-[var(--brand-on-tint)] group-hover:bg-[#005338] group-hover:text-white flex items-center justify-center transition-colors">
+                    <span class="material-symbols-outlined text-[24px]">assignment_ind</span>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full bg-[var(--brand-tint)] text-[var(--brand-on-tint)] text-xs font-bold">
+                    <%= countItems %> Mapel Ditugaskan
+                  </span>
+                </div>
+                <div class="pt-1">
+                  <div class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Rombongan Belajar</div>
+                  <h2 class="text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-on-tint)] transition-colors">
+                    Kelas <%= namaKelasBersih(k) %>
+                    <% if (tahunAjaranKelas(k)) { %>
+                      <span class="text-[var(--text-muted)] font-normal">(<%= tahunAjaranKelas(k) %>)</span>
+                    <% } %>
+                  </h2>
+                  <p class="text-xs text-[var(--text-muted)] mt-0.5">
+                    Wali Kelas: <strong><%= (k.waliKelas && k.waliKelas.user) ? k.waliKelas.user.nama : 'Belum Ditentukan' %></strong>
+                  </p>
+                </div>
+              </div>
+              <div class="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs font-semibold text-[var(--brand-on-tint)]">
+                <span>Buka <%= currentTabTitle %> Kelas Ini</span>
+                <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
+              </div>
+            </a>
+          <% }) %>
+
+          <!-- Kartu Tampilkan Semua Kelas -->
           <a
-            href="/admin/master?tab=<%= activeTab %>&kelas=<%= k.id_kelas %>"
-            class="group bg-white rounded-2xl p-5 border border-slate-200 hover:border-[#005338] hover:shadow-md transition-all flex flex-col justify-between gap-4"
+            href="/admin/master?tab=<%= activeTab %>&kelas=semua"
+            class="group bg-[var(--bg-subtle)] rounded-2xl p-5 border border-dashed border-[var(--border-strong)] hover:border-[#005338] hover:bg-[var(--bg-surface)] hover:shadow-md transition-all flex flex-col justify-between gap-4"
           >
             <div class="space-y-2">
               <div class="flex items-center justify-between">
-                <div class="w-11 h-11 rounded-xl bg-emerald-50 text-[#005338] group-hover:bg-[#005338] group-hover:text-white flex items-center justify-center transition-colors">
-                  <span class="material-symbols-outlined text-[24px]"><%= activeTab === 'siswa' ? 'groups' : 'assignment_ind' %></span>
+                <div class="w-11 h-11 rounded-xl bg-[var(--bg-subtle)]/70 text-[var(--text-secondary)] group-hover:bg-[#005338] group-hover:text-white flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-[24px]">view_list</span>
                 </div>
-                <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-[#005338] text-xs font-bold">
-                  <%= countItems %> <%= unitLabel %>
+                <span class="px-2.5 py-1 rounded-full bg-[var(--bg-subtle)] text-[var(--text-secondary)] text-xs font-bold">
+                  Total <%= detailKelasList.length %> Penugasan
                 </span>
               </div>
               <div class="pt-1">
-                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Rombongan Belajar</div>
-                <h2 class="text-lg font-bold text-slate-900 group-hover:text-[#005338] transition-colors">
-                  Kelas <%= k.nama %> <span class="text-slate-400 font-normal">(<%= k.tahun_ajaran %>)</span>
-                </h2>
-                <p class="text-xs text-slate-500 mt-0.5">
-                  Wali Kelas: <strong><%= (k.waliKelas && k.waliKelas.user) ? k.waliKelas.user.nama : 'Belum Ditentukan' %></strong>
-                </p>
+                <div class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Gabungan Seluruh Kelas</div>
+                <h2 class="text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-on-tint)] transition-colors">Tampilkan Semua Kelas</h2>
+                <p class="text-xs text-[var(--text-muted)] mt-0.5">Lihat seluruh data <%= currentTabTitle.toLowerCase() %> lintas kelas dalam satu tabel.</p>
               </div>
             </div>
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-[#005338]">
-              <span>Buka <%= currentTabTitle %> Kelas Ini</span>
+            <div class="pt-3 border-t border-[var(--border-subtle)]/70 flex items-center justify-between text-xs font-semibold text-[var(--brand-on-tint)]">
+              <span>Buka Tabel Gabungan</span>
               <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
             </div>
           </a>
-        <% }) %>
-
-        <!-- Kartu Tampilkan Semua Kelas -->
-        <a
-          href="/admin/master?tab=<%= activeTab %>&kelas=semua"
-          class="group bg-slate-50 rounded-2xl p-5 border border-dashed border-slate-300 hover:border-[#005338] hover:bg-white hover:shadow-md transition-all flex flex-col justify-between gap-4"
-        >
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <div class="w-11 h-11 rounded-xl bg-slate-200/70 text-slate-700 group-hover:bg-[#005338] group-hover:text-white flex items-center justify-center transition-colors">
-                <span class="material-symbols-outlined text-[24px]">view_list</span>
-              </div>
-              <span class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 text-xs font-bold">
-                Total <%= activeTab === 'siswa' ? siswaList.length + ' Siswa' : detailKelasList.length + ' Penugasan' %>
-              </span>
-            </div>
-            <div class="pt-1">
-              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Gabungan Seluruh Kelas</div>
-              <h2 class="text-lg font-bold text-slate-900 group-hover:text-[#005338] transition-colors">Tampilkan Semua Kelas</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Lihat seluruh data <%= currentTabTitle.toLowerCase() %> lintas kelas dalam satu tabel.</p>
-            </div>
-          </div>
-          <div class="pt-3 border-t border-slate-200/70 flex items-center justify-between text-xs font-semibold text-[#005338]">
-            <span>Buka Tabel Gabungan</span>
-            <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform">arrow_forward</span>
-          </div>
-        </a>
-      </div>
+        </div>
+      <% } %>
     <% } else { %>
     <!-- Filter & Search Toolbar Card -->
-    <div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm border border-slate-100 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-space-md">
+    <div class="bg-[var(--bg-surface)] p-space-md rounded-xl shadow-sm border border-[var(--border-subtle)] flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-space-md">
       <div class="relative flex-1 max-w-md">
-        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[20px] text-text-muted">search</span>
+        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[20px] text-[var(--text-muted)]">search</span>
         <input
           id="master-search-input"
           onkeyup="filterMasterTable()"
-          class="w-full h-10 pl-10 pr-4 rounded-lg bg-surface-container-low text-text-primary text-body-md font-body-md focus:outline-none focus:ring-2 focus:ring-[#005338] transition-all placeholder:text-text-muted"
+          class="w-full h-10 pl-10 pr-4 rounded-lg bg-[var(--bg-subtle)] text-[var(--text-primary)] text-body-md font-body-md focus:outline-none focus:ring-2 focus:ring-[#005338] transition-all placeholder:text-[var(--text-muted)]"
           placeholder="Cari pada tabel <%= currentTabTitle %>..."
           type="text"
         />
       </div>
-      <div class="flex items-center gap-space-sm text-label-sm text-text-secondary">
-        <span>Modul Aktif: <strong class="text-[#005338] uppercase"><%= currentTabTitle %><%= activeKelasObj ? (' • Kelas ' + activeKelasObj.nama) : '' %></strong></span>
+      <div class="flex items-center gap-space-sm text-label-sm text-[var(--text-secondary)]">
+        <span>Modul Aktif: <strong class="text-[var(--brand-on-tint)] uppercase"><%= currentTabTitle %><%= activeKelasObj ? (' • Kelas ' + namaKelasBersih(activeKelasObj)) : '' %></strong></span>
       </div>
     </div>
 
     <!-- Master Data Table Container -->
-    <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-slate-100 overflow-hidden flex flex-col">
+    <div class="bg-[var(--bg-surface)] rounded-xl shadow-sm border border-[var(--border-subtle)] overflow-hidden flex flex-col">
       <div class="overflow-x-auto">
         <% if (activeTab === 'guru') { %>
           <table id="master-data-table" class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-surface-container-low h-11 text-text-muted font-label-sm text-label-sm uppercase tracking-wider">
+              <tr class="bg-[var(--bg-subtle)] h-11 text-[var(--text-muted)] font-label-sm text-label-sm uppercase tracking-wider">
                 <th class="px-4 py-3 font-semibold">Nama Guru &amp; NIP / NUPTK</th>
                 <th class="px-4 py-3 font-semibold">Bidang Keahlian</th>
                 <th class="px-4 py-3 font-semibold">Penugasan Wali Kelas</th>
@@ -188,39 +309,39 @@
                 <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
+            <tbody class="divide-y divide-[var(--border-subtle)] text-body-md font-body-md text-[var(--text-primary)]">
               <% guruList.forEach(function(g) {
                 const namaGuru = g.user ? g.user.nama : ('Guru #' + g.id_guru);
                 const emailGuru = g.user ? g.user.email : '';
                 const initials = namaGuru.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
                 const waliKls = kelasList.find(k => Number(k.id_wali_kelas) === Number(g.id_guru));
               %>
-                <tr class="hover:bg-surface-container-low transition-colors group">
+                <tr class="hover:bg-[var(--bg-subtle)] transition-colors group">
                   <td class="px-4 py-3.5">
                     <div class="flex items-center gap-3">
-                      <div class="w-9 h-9 rounded-full bg-emerald-100 text-[#005338] font-bold text-sm flex items-center justify-center shrink-0"><%= initials %></div>
+                      <div class="w-9 h-9 rounded-full bg-[var(--brand-tint)] text-[var(--brand-on-tint)] font-bold text-sm flex items-center justify-center shrink-0"><%= initials %></div>
                       <div class="flex flex-col">
-                        <span class="font-headline-md text-[14px] text-text-primary font-semibold leading-tight group-hover:text-[#005338] transition-colors"><%= namaGuru %></span>
-                        <span class="font-numeric-table text-[12px] text-text-muted mt-0.5">NIP. <%= g.nip || '-' %> • NUPTK. <%= g.nuptk || '-' %></span>
+                        <span class="font-headline-md text-[14px] text-[var(--text-primary)] font-semibold leading-tight group-hover:text-[var(--brand-on-tint)] transition-colors"><%= namaGuru %></span>
+                        <span class="font-numeric-table text-[12px] text-[var(--text-muted)] mt-0.5">NIP. <%= g.nip || '-' %> • NUPTK. <%= g.nuptk || '-' %></span>
                       </div>
                     </div>
                   </td>
-                  <td class="px-4 py-3.5"><span class="font-medium text-text-primary"><%= g.bidang_keahlian || '-' %></span></td>
+                  <td class="px-4 py-3.5"><span class="font-medium text-[var(--text-primary)]"><%= g.bidang_keahlian || '-' %></span></td>
                   <td class="px-4 py-3.5">
                     <% if (waliKls) { %>
-                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-[#005338] font-label-sm text-label-sm font-semibold">
+                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--brand-tint)] text-[var(--brand-on-tint)] font-label-sm text-label-sm font-semibold">
                         <span class="material-symbols-outlined text-[14px]">shield_person</span>Wali <%= waliKls.nama.split('—')[0].trim() %>
                       </span>
                     <% } else { %>
-                      <span class="text-body-sm text-text-muted">Guru Mata Pelajaran</span>
+                      <span class="text-body-sm text-[var(--text-muted)]">Guru Mata Pelajaran</span>
                     <% } %>
                   </td>
                   <td class="px-4 py-3.5">
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-[#005338] font-label-sm text-label-sm font-semibold">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--brand-tint)] text-[var(--brand-on-tint)] font-label-sm text-label-sm font-semibold">
                       <span class="material-symbols-outlined text-[14px]">check_circle</span><%= g.status_kepegawaian || 'Aktif' %>
                     </span>
                   </td>
-                  <td class="px-4 py-3.5 text-body-sm text-text-secondary"><%= g.no_hp || '-' %></td>
+                  <td class="px-4 py-3.5 text-body-sm text-[var(--text-secondary)]"><%= g.no_hp || '-' %></td>
                   <td class="px-4 py-3.5 text-right">
                     <div class="inline-flex items-center justify-end gap-1.5">
                       <button
@@ -236,6 +357,7 @@
                         data-status="<%= g.status_kepegawaian || '' %>"
                         data-tanggal-masuk="<%= g.tanggal_masuk || '' %>"
                         data-no-hp="<%= g.no_hp || '' %>"
+                        data-id-wali-kelas="<%= waliKls ? waliKls.id_kelas : '' %>"
                         class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
                       >
                         <span class="material-symbols-outlined text-[15px]">edit</span>
@@ -266,7 +388,7 @@
         <% } else if (activeTab === 'siswa') { %>
           <table id="master-data-table" class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-surface-container-low h-11 text-text-muted font-label-sm text-label-sm uppercase tracking-wider">
+              <tr class="bg-[var(--bg-subtle)] h-11 text-[var(--text-muted)] font-label-sm text-label-sm uppercase tracking-wider">
                 <th class="px-4 py-3 font-semibold">NIS / NISN</th>
                 <th class="px-4 py-3 font-semibold">Nama Lengkap Siswa</th>
                 <th class="px-4 py-3 font-semibold">L/P</th>
@@ -276,16 +398,16 @@
                 <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
+            <tbody class="divide-y divide-[var(--border-subtle)] text-body-md font-body-md text-[var(--text-primary)]">
               <% filteredSiswaList.forEach(function(s) { %>
-                <tr class="hover:bg-surface-container-low transition-colors">
-                  <td class="px-4 py-3.5 font-numeric-table text-text-secondary"><%= s.nis %> / <%= s.nisn || '-' %></td>
-                  <td class="px-4 py-3.5 font-semibold text-text-primary"><%= s.nama %></td>
+                <tr class="hover:bg-[var(--bg-subtle)] transition-colors">
+                  <td class="px-4 py-3.5 font-numeric-table text-[var(--text-secondary)]"><%= s.nis %> / <%= s.nisn || '-' %></td>
+                  <td class="px-4 py-3.5 font-semibold text-[var(--text-primary)]"><%= s.nama %></td>
                   <td class="px-4 py-3.5"><%= s.jenis_kelamin %></td>
-                  <td class="px-4 py-3.5"><%= s.kelas ? s.kelas.nama : '-' %></td>
+                  <td class="px-4 py-3.5"><%= s.kelas ? ('Kelas ' + namaKelasBersih(s.kelas)) : '-' %></td>
                   <td class="px-4 py-3.5"><%= s.orangTua ? s.orangTua.nama : '-' %></td>
                   <td class="px-4 py-3.5">
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-[#005338] font-label-sm text-label-sm font-semibold uppercase"><%= s.status %></span>
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--brand-tint)] text-[var(--brand-on-tint)] font-label-sm text-label-sm font-semibold uppercase"><%= s.status %></span>
                   </td>
                   <td class="px-4 py-3.5 text-right">
                     <div class="inline-flex items-center justify-end gap-1.5">
@@ -330,7 +452,7 @@
         <% } else if (activeTab === 'kelas') { %>
           <table id="master-data-table" class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-surface-container-low h-11 text-text-muted font-label-sm text-label-sm uppercase tracking-wider">
+              <tr class="bg-[var(--bg-subtle)] h-11 text-[var(--text-muted)] font-label-sm text-label-sm uppercase tracking-wider">
                 <th class="px-4 py-3 font-semibold">ID</th>
                 <th class="px-4 py-3 font-semibold">Nama Rombongan Belajar</th>
                 <th class="px-4 py-3 font-semibold">Tingkat</th>
@@ -338,9 +460,9 @@
                 <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
+            <tbody class="divide-y divide-[var(--border-subtle)] text-body-md font-body-md text-[var(--text-primary)]">
               <% kelasList.forEach(function(k) { %>
-                <tr class="hover:bg-surface-container-low transition-colors">
+                <tr class="hover:bg-[var(--bg-subtle)] transition-colors">
                   <td class="px-4 py-3.5">#<%= k.id_kelas %></td>
                   <td class="px-4 py-3.5 font-semibold"><%= k.nama %></td>
                   <td class="px-4 py-3.5">Kelas <%= k.tingkat %></td>
@@ -383,7 +505,7 @@
         <% } else if (activeTab === 'mapel') { %>
           <table id="master-data-table" class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-surface-container-low h-11 text-text-muted font-label-sm text-label-sm uppercase tracking-wider">
+              <tr class="bg-[var(--bg-subtle)] h-11 text-[var(--text-muted)] font-label-sm text-label-sm uppercase tracking-wider">
                 <th class="px-4 py-3 font-semibold">Kode Mapel</th>
                 <th class="px-4 py-3 font-semibold">Nama Mata Pelajaran</th>
                 <th class="px-4 py-3 font-semibold">Kelompok Kurikulum</th>
@@ -391,7 +513,7 @@
                 <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
+            <tbody class="divide-y divide-[var(--border-subtle)] text-body-md font-body-md text-[var(--text-primary)]">
               <% mapelList.forEach(function(m) {
                 const kompMapel = komponenNilaiList.filter(function(k) {
                   return Number(k.id_mata_pelajaran) === Number(m.id_mata_pelajaran) && Number(k.id_semester) === activeSemId;
@@ -400,21 +522,21 @@
                   return { id: k.id_komponen_nilai, nama: k.nama, bobot: Number(k.bobot) };
                 }));
               %>
-                <tr class="hover:bg-surface-container-low transition-colors">
-                  <td class="px-4 py-3.5 font-numeric-table font-bold text-[#005338]"><%= m.kode %></td>
+                <tr class="hover:bg-[var(--bg-subtle)] transition-colors">
+                  <td class="px-4 py-3.5 font-numeric-table font-bold text-[var(--brand-on-tint)]"><%= m.kode %></td>
                   <td class="px-4 py-3.5 font-semibold"><%= m.nama %></td>
                   <td class="px-4 py-3.5"><%= m.kelompok || '-' %></td>
                   <td class="px-4 py-3.5">
                     <% if (kompMapel.length > 0) { %>
                       <div class="flex flex-wrap items-center gap-1.5">
                         <% kompMapel.forEach(function(k) { %>
-                          <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-[#005338] text-xs font-semibold">
+                          <span class="px-2 py-0.5 rounded-md bg-[var(--brand-tint)] text-[var(--brand-on-tint)] text-xs font-semibold">
                             <%= k.nama %>: <%= Number(k.bobot) %>%
                           </span>
                         <% }) %>
                       </div>
                     <% } else { %>
-                      <span class="text-xs text-slate-400">Default (Tugas 20% • UTS 35% • PAS 45%)</span>
+                      <span class="text-xs text-[var(--text-muted)]">Default (Tugas 20% • UTS 35% • PAS 45%)</span>
                     <% } %>
                   </td>
                   <td class="px-4 py-3.5 text-right">
@@ -426,7 +548,7 @@
                         data-nama-mapel="<%= m.nama || '' %>"
                         data-id-semester="<%= activeSemId %>"
                         data-komponen="<%= kompJson %>"
-                        class="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-[#005338] hover:bg-emerald-100 text-xs font-semibold transition-colors inline-flex items-center gap-1"
+                        class="px-2.5 py-1.5 rounded-lg bg-[var(--brand-tint)] text-[var(--brand-on-tint)] hover:bg-[var(--brand-tint)] text-xs font-semibold transition-colors inline-flex items-center gap-1"
                       >
                         <span class="material-symbols-outlined text-[15px]">tune</span>
                         <span>Atur Bobot</span>
@@ -467,7 +589,7 @@
         <% } else if (activeTab === 'ortu') { %>
           <table id="master-data-table" class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-surface-container-low h-11 text-text-muted font-label-sm text-label-sm uppercase tracking-wider">
+              <tr class="bg-[var(--bg-subtle)] h-11 text-[var(--text-muted)] font-label-sm text-label-sm uppercase tracking-wider">
                 <th class="px-4 py-3 font-semibold">Nama Orang Tua / Wali</th>
                 <th class="px-4 py-3 font-semibold">Email Notifikasi</th>
                 <th class="px-4 py-3 font-semibold">No. HP</th>
@@ -475,9 +597,9 @@
                 <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
+            <tbody class="divide-y divide-[var(--border-subtle)] text-body-md font-body-md text-[var(--text-primary)]">
               <% ortuList.forEach(function(o) { %>
-                <tr class="hover:bg-surface-container-low transition-colors">
+                <tr class="hover:bg-[var(--bg-subtle)] transition-colors">
                   <td class="px-4 py-3.5 font-semibold"><%= o.nama %></td>
                   <td class="px-4 py-3.5"><%= o.email || '-' %></td>
                   <td class="px-4 py-3.5"><%= o.no_hp || '-' %></td>
@@ -526,7 +648,7 @@
         <% } else if (activeTab === 'semester') { %>
           <table id="master-data-table" class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-surface-container-low h-11 text-text-muted font-label-sm text-label-sm uppercase tracking-wider">
+              <tr class="bg-[var(--bg-subtle)] h-11 text-[var(--text-muted)] font-label-sm text-label-sm uppercase tracking-wider">
                 <th class="px-4 py-3 font-semibold">Tahun Ajaran</th>
                 <th class="px-4 py-3 font-semibold">Semester</th>
                 <th class="px-4 py-3 font-semibold">Periode</th>
@@ -534,17 +656,17 @@
                 <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
+            <tbody class="divide-y divide-[var(--border-subtle)] text-body-md font-body-md text-[var(--text-primary)]">
               <% semesterList.forEach(function(sm) { %>
-                <tr class="hover:bg-surface-container-low transition-colors">
+                <tr class="hover:bg-[var(--bg-subtle)] transition-colors">
                   <td class="px-4 py-3.5 font-semibold"><%= sm.tahun_ajaran %></td>
                   <td class="px-4 py-3.5"><%= sm.semester %></td>
                   <td class="px-4 py-3.5"><%= sm.mulai || '-' %> s.d. <%= sm.selesai || '-' %></td>
                   <td class="px-4 py-3.5">
                     <% if (Number(sm.aktif) === 1) { %>
-                      <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#005338] font-label-sm font-semibold">Semester Aktif</span>
+                      <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--brand-tint)] text-[var(--brand-on-tint)] font-label-sm font-semibold">Semester Aktif</span>
                     <% } else { %>
-                      <span class="text-text-muted">Arsip</span>
+                      <span class="text-[var(--text-muted)]">Arsip</span>
                     <% } %>
                   </td>
                   <td class="px-4 py-3.5 text-right">
@@ -587,7 +709,7 @@
         <% } else if (activeTab === 'penugasan') { %>
           <table id="master-data-table" class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-surface-container-low h-11 text-text-muted font-label-sm text-label-sm uppercase tracking-wider">
+              <tr class="bg-[var(--bg-subtle)] h-11 text-[var(--text-muted)] font-label-sm text-label-sm uppercase tracking-wider">
                 <th class="px-4 py-3 font-semibold">Kelas</th>
                 <th class="px-4 py-3 font-semibold">Mata Pelajaran</th>
                 <th class="px-4 py-3 font-semibold">Guru Pengampu</th>
@@ -595,9 +717,9 @@
                 <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
+            <tbody class="divide-y divide-[var(--border-subtle)] text-body-md font-body-md text-[var(--text-primary)]">
               <% filteredDetailKelasList.forEach(function(dk) { %>
-                <tr class="hover:bg-surface-container-low transition-colors">
+                <tr class="hover:bg-[var(--bg-subtle)] transition-colors">
                   <td class="px-4 py-3.5 font-semibold"><%= dk.kelas ? dk.kelas.nama : '-' %></td>
                   <td class="px-4 py-3.5"><%= dk.mataPelajaran ? dk.mataPelajaran.nama : '-' %></td>
                   <td class="px-4 py-3.5"><%= (dk.guru && dk.guru.user) ? dk.guru.user.nama : '-' %></td>
@@ -641,7 +763,7 @@
         <% } else { %>
           <table id="master-data-table" class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-surface-container-low h-11 text-text-muted font-label-sm text-label-sm uppercase tracking-wider">
+              <tr class="bg-[var(--bg-subtle)] h-11 text-[var(--text-muted)] font-label-sm text-label-sm uppercase tracking-wider">
                 <th class="px-4 py-3 font-semibold">Nama Pengguna</th>
                 <th class="px-4 py-3 font-semibold">Email Login</th>
                 <th class="px-4 py-3 font-semibold">Role</th>
@@ -649,14 +771,14 @@
                 <th class="px-4 py-3 font-semibold text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-surface-container-low text-body-md font-body-md text-text-primary">
+            <tbody class="divide-y divide-[var(--border-subtle)] text-body-md font-body-md text-[var(--text-primary)]">
               <% usersList.forEach(function(u) { %>
-                <tr class="hover:bg-surface-container-low transition-colors">
+                <tr class="hover:bg-[var(--bg-subtle)] transition-colors">
                   <td class="px-4 py-3.5 font-semibold"><%= u.nama %></td>
                   <td class="px-4 py-3.5"><%= u.email %></td>
-                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-label-sm uppercase"><%= u.role %></span></td>
+                  <td class="px-4 py-3.5"><span class="px-2.5 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[var(--text-secondary)] font-label-sm uppercase"><%= u.role %></span></td>
                   <td class="px-4 py-3.5">
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full <%= u.status_aktif ? 'bg-emerald-50 text-[#005338]' : 'bg-rose-50 text-rose-700' %> font-label-sm font-semibold">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full <%= u.status_aktif ? 'bg-[var(--brand-tint)] text-[var(--brand-on-tint)]' : 'bg-rose-50 text-rose-700' %> font-label-sm font-semibold">
                       <%= u.status_aktif ? 'Aktif' : 'Nonaktif' %>
                     </span>
                   </td>
@@ -705,10 +827,10 @@
 
 <!-- Modal Tambah Data Sesuai Tab Aktif -->
 <div id="modal-tambah-master" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
-  <div class="bg-white rounded-xl <%= (activeTab === 'guru' || activeTab === 'siswa') ? 'max-w-lg' : 'max-w-md' %> w-full p-6 shadow-xl space-y-4 my-6">
+  <div class="bg-[var(--bg-surface)] rounded-xl <%= (activeTab === 'guru' || activeTab === 'siswa') ? 'max-w-lg' : 'max-w-md' %> w-full p-6 shadow-xl space-y-4 my-6">
     <div class="flex items-center justify-between border-b pb-3">
       <h3 class="font-headline-md text-lg font-bold">Tambah <%= currentTabTitle %></h3>
-      <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+      <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="text-[var(--text-muted)] hover:text-[var(--text-secondary)]">✕</button>
     </div>
 
     <% if (activeTab === 'guru') { %>
@@ -719,33 +841,33 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Nama Lengkap</label>
-            <input type="text" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Contoh: Dra. Sri Wahyuni, M.Pd." />
+            <input type="text" name="nama" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="Contoh: Dra. Sri Wahyuni, M.Pd." />
           </div>
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Email Akun</label>
-            <input type="email" name="email" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="guru@sekolah.sch.id" />
+            <input type="email" name="email" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="guru@sekolah.sch.id" />
           </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold uppercase mb-1">NIP</label>
-            <input type="text" name="nip" class="w-full rounded-lg border-slate-300 text-sm" placeholder="198501012010011001" />
+            <input type="text" name="nip" class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="198501012010011001" />
           </div>
           <div>
             <label class="block text-xs font-bold uppercase mb-1">NUPTK (16 Digit)</label>
-            <input type="text" name="nuptk" maxlength="16" class="w-full rounded-lg border-slate-300 text-sm" placeholder="16 digit NUPTK" />
+            <input type="text" name="nuptk" maxlength="16" class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="16 digit NUPTK" />
           </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Bidang Keahlian</label>
-            <input type="text" name="bidang_keahlian" class="w-full rounded-lg border-slate-300 text-sm" placeholder="Contoh: Matematika Wajib" />
+            <input type="text" name="bidang_keahlian" class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="Contoh: Matematika Wajib" />
           </div>
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Status Kepegawaian</label>
-            <select name="status_kepegawaian" class="w-full rounded-lg border-slate-300 text-sm">
+            <select name="status_kepegawaian" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
               <option value="">-- Pilih Status --</option>
               <option value="PNS">PNS</option>
               <option value="PPPK">PPPK</option>
@@ -758,21 +880,37 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Tanggal Masuk</label>
-            <input type="date" name="tanggal_masuk" class="w-full rounded-lg border-slate-300 text-sm" />
+            <input type="date" name="tanggal_masuk" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
           </div>
           <div>
             <label class="block text-xs font-bold uppercase mb-1">No. HP / Kontak</label>
-            <input type="text" name="no_hp" class="w-full rounded-lg border-slate-300 text-sm" placeholder="0812xxxxxxxx" />
+            <input type="text" name="no_hp" class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="0812xxxxxxxx" />
           </div>
         </div>
 
         <div>
+          <label class="block text-xs font-bold uppercase mb-1">Wali Kelas (Opsional)</label>
+          <select name="id_wali_kelas" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
+            <option value="">-- Tidak menjadi wali kelas --</option>
+            <% kelasList.forEach(function(k) {
+              const waliSaatIni = (k.waliKelas && k.waliKelas.user) ? k.waliKelas.user.nama : '';
+              const tahunK = tahunAjaranKelas(k);
+            %>
+              <option value="<%= k.id_kelas %>">
+                <%= namaKelasBersih(k) %><%= tahunK ? ' — ' + tahunK : '' %><%= waliSaatIni ? ' (Wali: ' + waliSaatIni + ')' : ' (Belum ada wali)' %>
+              </option>
+            <% }) %>
+          </select>
+          <p class="text-[11px] text-[var(--text-muted)] mt-1">Pilih kelas jika guru ini langsung ditugaskan sebagai wali kelas. Memilih kelas yang sudah berwali akan menggantikan wali sebelumnya. Penugasan juga dapat diubah dari tab Data Kelas &amp; Wali.</p>
+        </div>
+
+        <div>
           <label class="block text-xs font-bold uppercase mb-1">Kata Sandi Akun</label>
-          <input type="password" name="password" required class="w-full rounded-lg border-slate-300 text-sm" value="guru123" placeholder="Masukkan kata sandi awal" />
+          <input type="password" name="password" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" value="guru123" placeholder="Masukkan kata sandi awal" />
         </div>
 
         <div class="flex justify-end gap-2 pt-3 border-t">
-          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
           <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Data Guru</button>
         </div>
       </form>
@@ -783,37 +921,37 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold uppercase mb-1">NIS</label>
-            <input type="text" name="nis" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Contoh: 2026011" />
+            <input type="text" name="nis" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="Contoh: 2026011" />
           </div>
           <div>
             <label class="block text-xs font-bold uppercase mb-1">NISN (10 Digit)</label>
-            <input type="text" name="nisn" maxlength="10" class="w-full rounded-lg border-slate-300 text-sm" placeholder="Contoh: 0012345011" />
+            <input type="text" name="nisn" maxlength="10" class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="Contoh: 0012345011" />
           </div>
         </div>
 
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Nama Lengkap</label>
-          <input type="text" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Nama lengkap siswa" />
+          <input type="text" name="nama" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="Nama lengkap siswa" />
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Jenis Kelamin</label>
-            <select name="jenis_kelamin" required class="w-full rounded-lg border-slate-300 text-sm">
+            <select name="jenis_kelamin" required class="w-full rounded-lg border-[var(--border-strong)] text-sm">
               <option value="L">Laki-laki (L)</option>
               <option value="P">Perempuan (P)</option>
             </select>
           </div>
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Tanggal Lahir</label>
-            <input type="date" name="tanggal_lahir" required class="w-full rounded-lg border-slate-300 text-sm" />
+            <input type="date" name="tanggal_lahir" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
           </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Kelas</label>
-            <select name="id_kelas" required class="w-full rounded-lg border-slate-300 text-sm">
+            <select name="id_kelas" required class="w-full rounded-lg border-[var(--border-strong)] text-sm">
               <option value="">-- Pilih Kelas --</option>
               <% kelasList.forEach(function(k) { %>
                 <option value="<%= k.id_kelas %>"><%= k.nama %></option>
@@ -822,7 +960,7 @@
           </div>
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Orang Tua / Wali</label>
-            <select name="id_orang_tua" class="w-full rounded-lg border-slate-300 text-sm">
+            <select name="id_orang_tua" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
               <option value="">-- Pilih Orang Tua / Wali --</option>
               <% ortuList.forEach(function(o) { %>
                 <option value="<%= o.id_orang_tua %>"><%= o.nama %></option>
@@ -833,7 +971,7 @@
 
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Status</label>
-          <select name="status" class="w-full rounded-lg border-slate-300 text-sm">
+          <select name="status" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="aktif">Aktif</option>
             <option value="lulus">Lulus</option>
             <option value="pindah">Pindah</option>
@@ -842,7 +980,7 @@
         </div>
 
         <div class="flex justify-end gap-2 pt-3 border-t">
-          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
           <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Data Siswa</button>
         </div>
       </form>
@@ -851,18 +989,18 @@
         <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Nama Orang Tua / Wali</label>
-          <input type="text" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Nama lengkap orang tua/wali" />
+          <input type="text" name="nama" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="Nama lengkap orang tua/wali" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Email Notifikasi</label>
-          <input type="email" name="email" class="w-full rounded-lg border-slate-300 text-sm" placeholder="ortu@email.com" />
+          <input type="email" name="email" class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="ortu@email.com" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">No. HP / Kontak</label>
-          <input type="text" name="no_hp" class="w-full rounded-lg border-slate-300 text-sm" placeholder="0812xxxxxxxx" />
+          <input type="text" name="no_hp" class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="0812xxxxxxxx" />
         </div>
         <div class="flex justify-end gap-2 pt-3 border-t">
-          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
           <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Orang Tua</button>
         </div>
       </form>
@@ -871,7 +1009,7 @@
         <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Guru Pengampu</label>
-          <select name="id_guru" required class="w-full rounded-lg border-slate-300 text-sm">
+          <select name="id_guru" required class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="">-- Pilih Guru --</option>
             <% guruList.forEach(function(g) { %>
               <option value="<%= g.id_guru %>"><%= g.user ? g.user.nama : ('Guru #' + g.id_guru) %></option>
@@ -880,16 +1018,24 @@
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Kelas</label>
-          <select name="id_kelas" required class="w-full rounded-lg border-slate-300 text-sm">
-            <option value="">-- Pilih Kelas --</option>
-            <% kelasList.forEach(function(k) { %>
-              <option value="<%= k.id_kelas %>"><%= k.nama %></option>
-            <% }) %>
-          </select>
+          <% if (activeKelasObj) { %>
+            <div class="w-full rounded-lg border px-3 py-2 text-sm" style="background-color: var(--bg-subtle); border-color: var(--border-strong); color: var(--text-primary);">
+              <span class="font-semibold">Kelas <%= namaKelasBersih(activeKelasObj) %></span>
+            </div>
+            <input type="hidden" name="id_kelas" value="<%= activeKelasObj.id_kelas %>" />
+            <p class="text-[11px] text-[var(--text-muted)] mt-1">Kelas mengikuti pilihan di halaman ini. Kembali ke Pilihan Kelas untuk mengganti.</p>
+          <% } else { %>
+            <select name="id_kelas" required class="w-full rounded-lg border-[var(--border-strong)] text-sm">
+              <option value="">-- Pilih Kelas --</option>
+              <% kelasList.forEach(function(k) { %>
+                <option value="<%= k.id_kelas %>"><%= k.nama %></option>
+              <% }) %>
+            </select>
+          <% } %>
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Mata Pelajaran</label>
-          <select name="id_mata_pelajaran" required class="w-full rounded-lg border-slate-300 text-sm">
+          <select name="id_mata_pelajaran" required class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="">-- Pilih Mata Pelajaran --</option>
             <% mapelList.forEach(function(m) { %>
               <option value="<%= m.id_mata_pelajaran %>"><%= m.kode %> — <%= m.nama %></option>
@@ -898,14 +1044,14 @@
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Semester</label>
-          <select name="id_semester" required class="w-full rounded-lg border-slate-300 text-sm">
+          <select name="id_semester" required class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <% semesterList.forEach(function(sm) { %>
               <option value="<%= sm.id_semester %>" <%= Number(sm.aktif) === 1 ? 'selected' : '' %>><%= sm.semester %> <%= sm.tahun_ajaran %></option>
             <% }) %>
           </select>
         </div>
         <div class="flex justify-end gap-2 pt-3 border-t">
-          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
           <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Penugasan</button>
         </div>
       </form>
@@ -914,18 +1060,24 @@
         <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Kode Mata Pelajaran</label>
-          <input type="text" name="kode" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Contoh: KIM, BIO, EKO" />
+          <input type="text" name="kode" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="Contoh: KIM, BIO, EKO" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Nama Mata Pelajaran</label>
-          <input type="text" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Contoh: Kimia Peminatan" />
+          <input type="text" name="nama" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="Contoh: Kimia Peminatan" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Kelompok</label>
-          <input type="text" name="kelompok" class="w-full rounded-lg border-slate-300 text-sm" placeholder="Umum / MIPA / IPS" />
+          <select name="kelompok" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
+            <option value="">-- Pilih Kelompok --</option>
+            <% kelompokMapelOptions.forEach(function(kel) { %>
+              <option value="<%= kel %>"><%= kel %></option>
+            <% }) %>
+          </select>
+          <p class="text-[11px] text-[var(--text-muted)] mt-1">Pilih kelompok kurikulum yang sesuai.</p>
         </div>
         <div class="flex justify-end gap-2 pt-3">
-          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
           <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Mapel</button>
         </div>
       </form>
@@ -934,11 +1086,11 @@
         <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Tahun Ajaran</label>
-          <input type="text" name="tahun_ajaran" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="2026/2027" />
+          <input type="text" name="tahun_ajaran" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="2026/2027" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Semester</label>
-          <select name="semester" class="w-full rounded-lg border-slate-300 text-sm">
+          <select name="semester" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="Ganjil">Ganjil</option>
             <option value="Genap">Genap</option>
           </select>
@@ -946,22 +1098,22 @@
         <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Tanggal Mulai</label>
-            <input type="date" name="mulai" class="w-full rounded-lg border-slate-300 text-sm" />
+            <input type="date" name="mulai" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
           </div>
           <div>
             <label class="block text-xs font-bold uppercase mb-1">Tanggal Selesai</label>
-            <input type="date" name="selesai" class="w-full rounded-lg border-slate-300 text-sm" />
+            <input type="date" name="selesai" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
           </div>
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Jadikan Semester Aktif?</label>
-          <select name="aktif" class="w-full rounded-lg border-slate-300 text-sm">
+          <select name="aktif" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="1">Ya (Aktifkan Semester Ini)</option>
             <option value="0">Tidak (Simpan sebagai Arsip)</option>
           </select>
         </div>
         <div class="flex justify-end gap-2 pt-3">
-          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
           <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Semester</button>
         </div>
       </form>
@@ -970,11 +1122,11 @@
         <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Nama Kelas &amp; Tahun Ajaran</label>
-          <input type="text" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="XI IPA 1 — 2026/2027" />
+          <input type="text" name="nama" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="XI IPA 1 — 2026/2027" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Tingkat</label>
-          <select name="tingkat" class="w-full rounded-lg border-slate-300 text-sm">
+          <select name="tingkat" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="10">Kelas 10 (X)</option>
             <option value="11">Kelas 11 (XI)</option>
             <option value="12">Kelas 12 (XII)</option>
@@ -982,7 +1134,7 @@
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Wali Kelas</label>
-          <select name="id_wali_kelas" class="w-full rounded-lg border-slate-300 text-sm">
+          <select name="id_wali_kelas" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="">-- Pilih Guru Wali Kelas --</option>
             <% guruList.forEach(function(g) { %>
               <option value="<%= g.id_guru %>"><%= g.user ? g.user.nama : ('Guru #' + g.id_guru) %></option>
@@ -990,7 +1142,7 @@
           </select>
         </div>
         <div class="flex justify-end gap-2 pt-3">
-          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
           <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Kelas</button>
         </div>
       </form>
@@ -999,19 +1151,19 @@
         <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Nama Lengkap</label>
-          <input type="text" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Nama lengkap pengguna" />
+          <input type="text" name="nama" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="Nama lengkap pengguna" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Alamat Email</label>
-          <input type="email" name="email" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="nama@sekolah.sch.id" />
+          <input type="email" name="email" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="nama@sekolah.sch.id" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Kata Sandi</label>
-          <input type="password" name="password" required class="w-full rounded-lg border-slate-300 text-sm" value="password123" />
+          <input type="password" name="password" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" value="password123" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Peran (Role)</label>
-          <select name="role" class="w-full rounded-lg border-slate-300 text-sm">
+          <select name="role" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="guru">Guru (Wali Kelas / Guru Mapel)</option>
             <option value="siswa">Siswa</option>
             <option value="orang_tua">Orang Tua</option>
@@ -1019,7 +1171,7 @@
           </select>
         </div>
         <div class="flex justify-end gap-2 pt-3">
-          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+          <button type="button" onclick="document.getElementById('modal-tambah-master').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
           <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Data</button>
         </div>
       </form>
@@ -1029,10 +1181,10 @@
 
 <!-- Modal Edit Data Siswa -->
 <div id="modal-edit-siswa" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
-  <div class="bg-white rounded-xl max-w-2xl w-full p-6 shadow-xl space-y-4 my-6">
+  <div class="bg-[var(--bg-surface)] rounded-xl max-w-2xl w-full p-6 shadow-xl space-y-4 my-6">
     <div class="flex items-center justify-between border-b pb-3">
       <h3 class="font-headline-md text-lg font-bold">Edit Data Siswa</h3>
-      <button type="button" onclick="closeEditSiswaModal()" class="text-slate-400 hover:text-slate-600">✕</button>
+      <button type="button" onclick="closeEditSiswaModal()" class="text-[var(--text-muted)] hover:text-[var(--text-secondary)]">✕</button>
     </div>
 
     <form id="form-edit-siswa" action="" method="POST" class="space-y-3">
@@ -1041,23 +1193,23 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-bold uppercase mb-1">NIS</label>
-          <input type="text" id="edit-siswa-nis" name="nis" required class="w-full rounded-lg border-slate-300 text-sm" />
+          <input type="text" id="edit-siswa-nis" name="nis" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">NISN</label>
-          <input type="text" id="edit-siswa-nisn" name="nisn" class="w-full rounded-lg border-slate-300 text-sm" />
+          <input type="text" id="edit-siswa-nisn" name="nisn" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
         </div>
       </div>
 
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Nama Lengkap</label>
-        <input type="text" id="edit-siswa-nama" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" />
+        <input type="text" id="edit-siswa-nama" name="nama" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Jenis Kelamin</label>
-          <select id="edit-siswa-jenis-kelamin" name="jenis_kelamin" required class="w-full rounded-lg border-slate-300 text-sm">
+          <select id="edit-siswa-jenis-kelamin" name="jenis_kelamin" required class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="">-- Pilih Jenis Kelamin --</option>
             <option value="L">Laki-laki (L)</option>
             <option value="P">Perempuan (P)</option>
@@ -1065,14 +1217,14 @@
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Tanggal Lahir</label>
-          <input type="date" id="edit-siswa-tanggal-lahir" name="tanggal_lahir" class="w-full rounded-lg border-slate-300 text-sm" />
+          <input type="date" id="edit-siswa-tanggal-lahir" name="tanggal_lahir" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
         </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Kelas</label>
-          <select id="edit-siswa-id-kelas" name="id_kelas" class="w-full rounded-lg border-slate-300 text-sm">
+          <select id="edit-siswa-id-kelas" name="id_kelas" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="">-- Pilih Kelas --</option>
             <% kelasList.forEach(function(k) { %>
               <option value="<%= k.id_kelas %>"><%= k.nama %></option>
@@ -1081,7 +1233,7 @@
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Orang Tua / Wali</label>
-          <select id="edit-siswa-id-orang-tua" name="id_orang_tua" class="w-full rounded-lg border-slate-300 text-sm">
+          <select id="edit-siswa-id-orang-tua" name="id_orang_tua" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="">-- Pilih Orang Tua / Wali --</option>
             <% ortuList.forEach(function(o) { %>
               <option value="<%= o.id_orang_tua %>"><%= o.nama %></option>
@@ -1092,7 +1244,7 @@
 
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Status</label>
-        <select id="edit-siswa-status" name="status" required class="w-full rounded-lg border-slate-300 text-sm">
+        <select id="edit-siswa-status" name="status" required class="w-full rounded-lg border-[var(--border-strong)] text-sm">
           <option value="aktif">Aktif</option>
           <option value="lulus">Lulus</option>
           <option value="pindah">Pindah</option>
@@ -1101,7 +1253,7 @@
       </div>
 
       <div class="flex justify-end gap-2 pt-3 border-t">
-        <button type="button" onclick="closeEditSiswaModal()" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="button" onclick="closeEditSiswaModal()" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
         <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
       </div>
     </form>
@@ -1110,10 +1262,10 @@
 
 <!-- Modal Edit Data Guru -->
 <div id="modal-edit-guru" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-  <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl space-y-4">
+  <div class="bg-[var(--bg-surface)] rounded-xl max-w-lg w-full p-6 shadow-xl space-y-4">
     <div class="flex items-center justify-between border-b pb-3">
       <h3 class="font-headline-md text-lg font-bold">Edit Data Guru</h3>
-      <button type="button" onclick="closeEditGuruModal()" class="text-slate-400 hover:text-slate-600">✕</button>
+      <button type="button" onclick="closeEditGuruModal()" class="text-[var(--text-muted)] hover:text-[var(--text-secondary)]">✕</button>
     </div>
 
     <form id="form-edit-guru" action="" method="POST" class="space-y-3">
@@ -1123,33 +1275,33 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Nama Lengkap</label>
-          <input type="text" id="edit-guru-nama" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" />
+          <input type="text" id="edit-guru-nama" name="nama" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Email Akun</label>
-          <input type="email" id="edit-guru-email" name="email" required class="w-full rounded-lg border-slate-300 text-sm" />
+          <input type="email" id="edit-guru-email" name="email" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
         </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-bold uppercase mb-1">NIP</label>
-          <input type="text" id="edit-guru-nip" name="nip" class="w-full rounded-lg border-slate-300 text-sm" />
+          <input type="text" id="edit-guru-nip" name="nip" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">NUPTK (16 Digit)</label>
-          <input type="text" id="edit-guru-nuptk" name="nuptk" maxlength="16" class="w-full rounded-lg border-slate-300 text-sm" />
+          <input type="text" id="edit-guru-nuptk" name="nuptk" maxlength="16" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
         </div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Bidang Keahlian</label>
-          <input type="text" id="edit-guru-bidang" name="bidang_keahlian" class="w-full rounded-lg border-slate-300 text-sm" />
+          <input type="text" id="edit-guru-bidang" name="bidang_keahlian" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Status Kepegawaian</label>
-          <select id="edit-guru-status" name="status_kepegawaian" class="w-full rounded-lg border-slate-300 text-sm">
+          <select id="edit-guru-status" name="status_kepegawaian" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="">-- Pilih Status --</option>
             <option value="PNS">PNS</option>
             <option value="PPPK">PPPK</option>
@@ -1162,21 +1314,37 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Tanggal Masuk</label>
-          <input type="date" id="edit-guru-tanggal-masuk" name="tanggal_masuk" class="w-full rounded-lg border-slate-300 text-sm" />
+          <input type="date" id="edit-guru-tanggal-masuk" name="tanggal_masuk" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">No. HP / Kontak</label>
-          <input type="text" id="edit-guru-no-hp" name="no_hp" class="w-full rounded-lg border-slate-300 text-sm" />
+          <input type="text" id="edit-guru-no-hp" name="no_hp" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
         </div>
       </div>
 
       <div>
+        <label class="block text-xs font-bold uppercase mb-1">Wali Kelas</label>
+        <select id="edit-guru-wali-kelas" name="id_wali_kelas" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
+          <option value="">-- Tidak menjadi wali kelas --</option>
+          <% kelasList.forEach(function(k) {
+            const waliSaatIni = (k.waliKelas && k.waliKelas.user) ? k.waliKelas.user.nama : '';
+            const tahunK = tahunAjaranKelas(k);
+          %>
+            <option value="<%= k.id_kelas %>">
+              <%= namaKelasBersih(k) %><%= tahunK ? ' — ' + tahunK : '' %><%= waliSaatIni ? ' (Wali: ' + waliSaatIni + ')' : ' (Belum ada wali)' %>
+            </option>
+          <% }) %>
+        </select>
+        <p class="text-[11px] text-[var(--text-muted)] mt-1">Kosongkan jika guru tidak lagi menjadi wali kelas. Memilih kelas yang sudah berwali akan menggantikan wali sebelumnya.</p>
+      </div>
+
+      <div>
         <label class="block text-xs font-bold uppercase mb-1">Password Baru (Opsional)</label>
-        <input type="password" id="edit-guru-password" name="password" class="w-full rounded-lg border-slate-300 text-sm" placeholder="Kosongkan jika tidak ingin mengubah password" />
+        <input type="password" id="edit-guru-password" name="password" class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="Kosongkan jika tidak ingin mengubah password" />
       </div>
 
       <div class="flex justify-end gap-2 pt-3 border-t">
-        <button type="button" onclick="closeEditGuruModal()" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="button" onclick="closeEditGuruModal()" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
         <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
       </div>
     </form>
@@ -1185,20 +1353,20 @@
 
 <!-- Modal Edit Data Kelas & Wali -->
 <div id="modal-edit-kelas" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+  <div class="bg-[var(--bg-surface)] rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
     <div class="flex items-center justify-between border-b pb-3">
       <h3 class="font-headline-md text-lg font-bold">Edit Data Kelas &amp; Wali</h3>
-      <button type="button" onclick="document.getElementById('modal-edit-kelas').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+      <button type="button" onclick="document.getElementById('modal-edit-kelas').classList.add('hidden')" class="text-[var(--text-muted)] hover:text-[var(--text-secondary)]">✕</button>
     </div>
     <form id="form-edit-kelas" action="" method="POST" class="space-y-3">
       <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Nama Kelas &amp; Tahun Ajaran</label>
-        <input type="text" id="edit-kelas-nama" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" />
+        <input type="text" id="edit-kelas-nama" name="nama" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
       </div>
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Tingkat</label>
-        <select id="edit-kelas-tingkat" name="tingkat" class="w-full rounded-lg border-slate-300 text-sm">
+        <select id="edit-kelas-tingkat" name="tingkat" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
           <option value="10">Kelas 10 (X)</option>
           <option value="11">Kelas 11 (XI)</option>
           <option value="12">Kelas 12 (XII)</option>
@@ -1206,7 +1374,7 @@
       </div>
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Wali Kelas</label>
-        <select id="edit-kelas-wali" name="id_wali_kelas" class="w-full rounded-lg border-slate-300 text-sm">
+        <select id="edit-kelas-wali" name="id_wali_kelas" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
           <option value="">-- Pilih Guru Wali Kelas --</option>
           <% guruList.forEach(function(g) { %>
             <option value="<%= g.id_guru %>"><%= g.user ? g.user.nama : ('Guru #' + g.id_guru) %></option>
@@ -1214,7 +1382,7 @@
         </select>
       </div>
       <div class="flex justify-end gap-2 pt-3 border-t">
-        <button type="button" onclick="document.getElementById('modal-edit-kelas').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="button" onclick="document.getElementById('modal-edit-kelas').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
         <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
       </div>
     </form>
@@ -1223,27 +1391,32 @@
 
 <!-- Modal Edit Data Mata Pelajaran -->
 <div id="modal-edit-mapel" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+  <div class="bg-[var(--bg-surface)] rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
     <div class="flex items-center justify-between border-b pb-3">
       <h3 class="font-headline-md text-lg font-bold">Edit Mata Pelajaran</h3>
-      <button type="button" onclick="document.getElementById('modal-edit-mapel').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+      <button type="button" onclick="document.getElementById('modal-edit-mapel').classList.add('hidden')" class="text-[var(--text-muted)] hover:text-[var(--text-secondary)]">✕</button>
     </div>
     <form id="form-edit-mapel" action="" method="POST" class="space-y-3">
       <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Kode Mata Pelajaran</label>
-        <input type="text" id="edit-mapel-kode" name="kode" required class="w-full rounded-lg border-slate-300 text-sm" />
+        <input type="text" id="edit-mapel-kode" name="kode" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
       </div>
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Nama Mata Pelajaran</label>
-        <input type="text" id="edit-mapel-nama" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" />
+        <input type="text" id="edit-mapel-nama" name="nama" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
       </div>
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Kelompok Kurikulum</label>
-        <input type="text" id="edit-mapel-kelompok" name="kelompok" class="w-full rounded-lg border-slate-300 text-sm" />
+        <select id="edit-mapel-kelompok" name="kelompok" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
+          <option value="">-- Pilih Kelompok --</option>
+          <% kelompokMapelOptions.forEach(function(kel) { %>
+            <option value="<%= kel %>"><%= kel %></option>
+          <% }) %>
+        </select>
       </div>
       <div class="flex justify-end gap-2 pt-3 border-t">
-        <button type="button" onclick="document.getElementById('modal-edit-mapel').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="button" onclick="document.getElementById('modal-edit-mapel').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
         <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
       </div>
     </form>
@@ -1252,27 +1425,27 @@
 
 <!-- Modal Edit Data Orang Tua -->
 <div id="modal-edit-ortu" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+  <div class="bg-[var(--bg-surface)] rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
     <div class="flex items-center justify-between border-b pb-3">
       <h3 class="font-headline-md text-lg font-bold">Edit Data Orang Tua / Wali</h3>
-      <button type="button" onclick="document.getElementById('modal-edit-ortu').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+      <button type="button" onclick="document.getElementById('modal-edit-ortu').classList.add('hidden')" class="text-[var(--text-muted)] hover:text-[var(--text-secondary)]">✕</button>
     </div>
     <form id="form-edit-ortu" action="" method="POST" class="space-y-3">
       <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Nama Orang Tua / Wali</label>
-        <input type="text" id="edit-ortu-nama" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" />
+        <input type="text" id="edit-ortu-nama" name="nama" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
       </div>
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Email Notifikasi</label>
-        <input type="email" id="edit-ortu-email" name="email" class="w-full rounded-lg border-slate-300 text-sm" />
+        <input type="email" id="edit-ortu-email" name="email" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
       </div>
       <div>
         <label class="block text-xs font-bold uppercase mb-1">No. HP / Kontak</label>
-        <input type="text" id="edit-ortu-no-hp" name="no_hp" class="w-full rounded-lg border-slate-300 text-sm" />
+        <input type="text" id="edit-ortu-no-hp" name="no_hp" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
       </div>
       <div class="flex justify-end gap-2 pt-3 border-t">
-        <button type="button" onclick="document.getElementById('modal-edit-ortu').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="button" onclick="document.getElementById('modal-edit-ortu').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
         <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
       </div>
     </form>
@@ -1281,20 +1454,20 @@
 
 <!-- Modal Edit Data Semester -->
 <div id="modal-edit-semester" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+  <div class="bg-[var(--bg-surface)] rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
     <div class="flex items-center justify-between border-b pb-3">
       <h3 class="font-headline-md text-lg font-bold">Edit Tahun Ajaran &amp; Semester</h3>
-      <button type="button" onclick="document.getElementById('modal-edit-semester').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+      <button type="button" onclick="document.getElementById('modal-edit-semester').classList.add('hidden')" class="text-[var(--text-muted)] hover:text-[var(--text-secondary)]">✕</button>
     </div>
     <form id="form-edit-semester" action="" method="POST" class="space-y-3">
       <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Tahun Ajaran</label>
-        <input type="text" id="edit-semester-tahun" name="tahun_ajaran" required class="w-full rounded-lg border-slate-300 text-sm" />
+        <input type="text" id="edit-semester-tahun" name="tahun_ajaran" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
       </div>
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Semester</label>
-        <select id="edit-semester-nama" name="semester" class="w-full rounded-lg border-slate-300 text-sm">
+        <select id="edit-semester-nama" name="semester" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
           <option value="Ganjil">Ganjil</option>
           <option value="Genap">Genap</option>
         </select>
@@ -1302,22 +1475,22 @@
       <div class="grid grid-cols-2 gap-2">
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Tanggal Mulai</label>
-          <input type="date" id="edit-semester-mulai" name="mulai" class="w-full rounded-lg border-slate-300 text-sm" />
+          <input type="date" id="edit-semester-mulai" name="mulai" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Tanggal Selesai</label>
-          <input type="date" id="edit-semester-selesai" name="selesai" class="w-full rounded-lg border-slate-300 text-sm" />
+          <input type="date" id="edit-semester-selesai" name="selesai" class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
         </div>
       </div>
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Status Aktif</label>
-        <select id="edit-semester-aktif" name="aktif" class="w-full rounded-lg border-slate-300 text-sm">
+        <select id="edit-semester-aktif" name="aktif" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
           <option value="1">Semester Aktif</option>
           <option value="0">Arsip (Tidak Aktif)</option>
         </select>
       </div>
       <div class="flex justify-end gap-2 pt-3 border-t">
-        <button type="button" onclick="document.getElementById('modal-edit-semester').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="button" onclick="document.getElementById('modal-edit-semester').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
         <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
       </div>
     </form>
@@ -1326,16 +1499,16 @@
 
 <!-- Modal Edit Penugasan Guru Mapel -->
 <div id="modal-edit-penugasan" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+  <div class="bg-[var(--bg-surface)] rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
     <div class="flex items-center justify-between border-b pb-3">
       <h3 class="font-headline-md text-lg font-bold">Edit Penugasan Guru Mapel</h3>
-      <button type="button" onclick="document.getElementById('modal-edit-penugasan').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+      <button type="button" onclick="document.getElementById('modal-edit-penugasan').classList.add('hidden')" class="text-[var(--text-muted)] hover:text-[var(--text-secondary)]">✕</button>
     </div>
     <form id="form-edit-penugasan" action="" method="POST" class="space-y-3">
       <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Guru Pengampu</label>
-        <select id="edit-penugasan-guru" name="id_guru" required class="w-full rounded-lg border-slate-300 text-sm">
+        <select id="edit-penugasan-guru" name="id_guru" required class="w-full rounded-lg border-[var(--border-strong)] text-sm">
           <% guruList.forEach(function(g) { %>
             <option value="<%= g.id_guru %>"><%= g.user ? g.user.nama : ('Guru #' + g.id_guru) %></option>
           <% }) %>
@@ -1343,7 +1516,7 @@
       </div>
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Kelas</label>
-        <select id="edit-penugasan-kelas" name="id_kelas" required class="w-full rounded-lg border-slate-300 text-sm">
+        <select id="edit-penugasan-kelas" name="id_kelas" required class="w-full rounded-lg border-[var(--border-strong)] text-sm">
           <% kelasList.forEach(function(k) { %>
             <option value="<%= k.id_kelas %>"><%= k.nama %></option>
           <% }) %>
@@ -1351,7 +1524,7 @@
       </div>
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Mata Pelajaran</label>
-        <select id="edit-penugasan-mapel" name="id_mata_pelajaran" required class="w-full rounded-lg border-slate-300 text-sm">
+        <select id="edit-penugasan-mapel" name="id_mata_pelajaran" required class="w-full rounded-lg border-[var(--border-strong)] text-sm">
           <% mapelList.forEach(function(m) { %>
             <option value="<%= m.id_mata_pelajaran %>"><%= m.kode %> — <%= m.nama %></option>
           <% }) %>
@@ -1359,14 +1532,14 @@
       </div>
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Semester</label>
-        <select id="edit-penugasan-semester" name="id_semester" required class="w-full rounded-lg border-slate-300 text-sm">
+        <select id="edit-penugasan-semester" name="id_semester" required class="w-full rounded-lg border-[var(--border-strong)] text-sm">
           <% semesterList.forEach(function(sm) { %>
             <option value="<%= sm.id_semester %>"><%= sm.semester %> <%= sm.tahun_ajaran %></option>
           <% }) %>
         </select>
       </div>
       <div class="flex justify-end gap-2 pt-3 border-t">
-        <button type="button" onclick="document.getElementById('modal-edit-penugasan').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="button" onclick="document.getElementById('modal-edit-penugasan').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
         <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
       </div>
     </form>
@@ -1375,25 +1548,25 @@
 
 <!-- Modal Edit Akun Pengguna (Users) -->
 <div id="modal-edit-user" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-  <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
+  <div class="bg-[var(--bg-surface)] rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
     <div class="flex items-center justify-between border-b pb-3">
       <h3 class="font-headline-md text-lg font-bold">Edit Akun Pengguna</h3>
-      <button type="button" onclick="document.getElementById('modal-edit-user').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+      <button type="button" onclick="document.getElementById('modal-edit-user').classList.add('hidden')" class="text-[var(--text-muted)] hover:text-[var(--text-secondary)]">✕</button>
     </div>
     <form id="form-edit-user" action="" method="POST" class="space-y-3">
       <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Nama Lengkap</label>
-        <input type="text" id="edit-user-nama" name="nama" required class="w-full rounded-lg border-slate-300 text-sm" />
+        <input type="text" id="edit-user-nama" name="nama" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
       </div>
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Alamat Email</label>
-        <input type="email" id="edit-user-email" name="email" required class="w-full rounded-lg border-slate-300 text-sm" />
+        <input type="email" id="edit-user-email" name="email" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" />
       </div>
       <div class="grid grid-cols-2 gap-2">
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Peran (Role)</label>
-          <select id="edit-user-role" name="role" class="w-full rounded-lg border-slate-300 text-sm">
+          <select id="edit-user-role" name="role" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="guru">Guru</option>
             <option value="siswa">Siswa</option>
             <option value="orang_tua">Orang Tua</option>
@@ -1402,7 +1575,7 @@
         </div>
         <div>
           <label class="block text-xs font-bold uppercase mb-1">Status Akun</label>
-          <select id="edit-user-status" name="status_aktif" class="w-full rounded-lg border-slate-300 text-sm">
+          <select id="edit-user-status" name="status_aktif" class="w-full rounded-lg border-[var(--border-strong)] text-sm">
             <option value="1">Aktif</option>
             <option value="0">Nonaktif</option>
           </select>
@@ -1410,10 +1583,10 @@
       </div>
       <div>
         <label class="block text-xs font-bold uppercase mb-1">Password Baru (Opsional)</label>
-        <input type="password" id="edit-user-password" name="password" class="w-full rounded-lg border-slate-300 text-sm" placeholder="Kosongkan jika tidak ingin mengubah password" />
+        <input type="password" id="edit-user-password" name="password" class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="Kosongkan jika tidak ingin mengubah password" />
       </div>
       <div class="flex justify-end gap-2 pt-3 border-t">
-        <button type="button" onclick="document.getElementById('modal-edit-user').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="button" onclick="document.getElementById('modal-edit-user').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
         <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Perubahan</button>
       </div>
     </form>
@@ -1463,6 +1636,7 @@
     document.getElementById('edit-guru-status').value = btn.dataset.status || '';
     document.getElementById('edit-guru-tanggal-masuk').value = btn.dataset.tanggalMasuk || '';
     document.getElementById('edit-guru-no-hp').value = btn.dataset.noHp || '';
+    document.getElementById('edit-guru-wali-kelas').value = btn.dataset.idWaliKelas || '';
     document.getElementById('edit-guru-password').value = '';
     document.getElementById('modal-edit-guru').classList.remove('hidden');
   }
@@ -1514,11 +1688,11 @@
       row.innerHTML =
         '<input type="hidden" name="comp_id[]" value="' + (item.id || '') + '" />' +
         '<div class="col-span-7">' +
-          '<input type="text" name="comp_nama[]" value="' + (item.nama || '') + '" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Nama Komponen" />' +
+          '<input type="text" name="comp_nama[]" value="' + (item.nama || '') + '" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" placeholder="Nama Komponen" />' +
         '</div>' +
         '<div class="col-span-5 flex items-center gap-1">' +
-          '<input type="number" name="comp_bobot[]" value="' + (item.bobot !== undefined ? item.bobot : 0) + '" min="0" max="100" step="0.01" required class="w-full rounded-lg border-slate-300 text-sm" />' +
-          '<span class="text-xs font-bold text-slate-500">%</span>' +
+          '<input type="number" name="comp_bobot[]" value="' + (item.bobot !== undefined ? item.bobot : 0) + '" min="0" max="100" step="0.01" required class="w-full rounded-lg border-[var(--border-strong)] text-sm" />' +
+          '<span class="text-xs font-bold text-[var(--text-muted)]">%</span>' +
         '</div>';
       container.appendChild(row);
     });
@@ -1566,13 +1740,13 @@
 
 <!-- Modal Atur Komponen & Bobot Nilai (Khusus Admin pada Data Mapel) -->
 <div id="modal-atur-bobot-mapel" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-  <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl space-y-4">
+  <div class="bg-[var(--bg-surface)] rounded-xl max-w-lg w-full p-6 shadow-xl space-y-4">
     <div class="flex items-center justify-between border-b pb-3">
       <div>
         <h3 class="font-headline-md text-lg font-bold">Atur Komponen &amp; Bobot Penilaian</h3>
-        <p class="text-xs text-slate-500">Mata Pelajaran: <strong id="bobot-nama-mapel-label" class="text-[#005338]"></strong></p>
+        <p class="text-xs text-[var(--text-muted)]">Mata Pelajaran: <strong id="bobot-nama-mapel-label" class="text-[var(--brand-on-tint)]"></strong></p>
       </div>
-      <button type="button" onclick="document.getElementById('modal-atur-bobot-mapel').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+      <button type="button" onclick="document.getElementById('modal-atur-bobot-mapel').classList.add('hidden')" class="text-[var(--text-muted)] hover:text-[var(--text-secondary)]">✕</button>
     </div>
 
     <form action="/komponen-nilai" method="POST" class="space-y-3">
@@ -1583,10 +1757,10 @@
 
       <div id="bobot-rows-container" class="space-y-2"></div>
 
-      <p class="text-xs text-slate-500">Total bobot komponen wajib berjumlah tepat <strong>100%</strong>.</p>
+      <p class="text-xs text-[var(--text-muted)]">Total bobot komponen wajib berjumlah tepat <strong>100%</strong>.</p>
 
       <div class="flex justify-end gap-2 pt-3 border-t">
-        <button type="button" onclick="document.getElementById('modal-atur-bobot-mapel').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
+        <button type="button" onclick="document.getElementById('modal-atur-bobot-mapel').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-[var(--bg-subtle)] text-sm font-medium">Batal</button>
         <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Bobot</button>
       </div>
     </form>

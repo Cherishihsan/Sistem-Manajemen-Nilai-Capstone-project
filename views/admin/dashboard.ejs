@@ -25,6 +25,18 @@
 
   const kesiapanKelas = hasPayload && Array.isArray(data.kesiapan_kelas) ? data.kesiapan_kelas : [];
   const daftarNotifikasi = hasPayload && Array.isArray(data.daftar_notifikasi) ? data.daftar_notifikasi : [];
+  const absensiHariIni = hasPayload && data.absensi_hari_ini ? data.absensi_hari_ini : {
+    total_tercatat: 0,
+    hadir: 0,
+    tidak_hadir: 0,
+    sakit: 0,
+    izin: 0,
+    alpa: 0,
+    cakupan_persen: 0
+  };
+  const absensiMingguan = hasPayload && Array.isArray(data.absensi_mingguan) ? data.absensi_mingguan : [];
+  const tindakLanjut = hasPayload && Array.isArray(data.tindak_lanjut) ? data.tindak_lanjut : [];
+  const raporTerbaru = hasPayload && Array.isArray(data.rapor_terbaru) ? data.rapor_terbaru : [];
   const csrfVal = typeof csrfToken !== 'undefined' ? csrfToken : '';
 
   const pctRapor = r.total_siswa > 0 ? Math.round((r.rapor_terunggah / r.total_siswa) * 100) : 0;
@@ -48,6 +60,19 @@
   function padTwo(num) {
     const n = Number(num || 0);
     return n < 10 && n >= 0 ? '0' + n : String(n);
+  }
+
+  function formatWaktu(value) {
+    if (!value) return '-';
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return '-';
+    return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function labelHari(value) {
+    const d = new Date(value + 'T00:00:00');
+    if (isNaN(d.getTime())) return '-';
+    return d.toLocaleDateString('id-ID', { weekday: 'short' });
   }
 %>
 
@@ -101,7 +126,7 @@
           Kesiapan Akademik Semester <%= semLabel %>
         </h1>
         <p class="text-sm leading-relaxed" style="color: var(--text-secondary);">
-          Pantau kelengkapan berkas PDF raport tiap rombongan belajar, keterisian komponen nilai guru mata pelajaran, serta kendala pengiriman email pemberitahuan orang tua per <%= tanggalLabel %>.
+          <%= r.total_siswa %> siswa aktif di <%= r.total_kelas %> kelas • <%= absensiHariIni.hadir %> hadir hari ini (<%= absensiHariIni.cakupan_persen %>% tercatat) • <%= r.rapor_belum_lengkap %> raport belum diunggah. Diperbarui per <%= tanggalLabel %>.
         </p>
       </div>
 
@@ -173,15 +198,19 @@
           </p>
         </div>
 
-        <!-- Metrik 3: Populasi Akademik Aktif -->
+        <!-- Metrik 3: Absensi Hari Ini -->
         <div class="p-4 sm:p-5 flex flex-col justify-between gap-2" style="border-color: var(--border-subtle);">
-          <span class="text-xs font-semibold" style="color: var(--text-muted);">Cakupan Rombongan Belajar</span>
+          <span class="text-xs font-semibold" style="color: var(--text-muted);">Absensi Hari Ini</span>
           <div class="flex items-baseline gap-2 tabular-nums">
-            <span class="font-display font-bold text-2xl" style="color: var(--text-primary);"><%= r.total_kelas %> Kelas</span>
-            <span class="text-sm font-medium" style="color: var(--text-muted);">(<%= r.total_siswa %> siswa aktif)</span>
+            <% if (absensiHariIni.total_tercatat > 0) { %>
+              <span class="font-display font-bold text-2xl" style="color: var(--text-primary);"><%= absensiHariIni.hadir %></span>
+              <span class="text-sm font-medium" style="color: var(--text-muted);">hadir dari <%= absensiHariIni.total_tercatat %> tercatat</span>
+            <% } else { %>
+              <span class="font-display font-bold text-xl" style="color: var(--warning-text);">Belum ada catatan</span>
+            <% } %>
           </div>
-          <p class="text-xs" style="color: var(--text-secondary);">
-            Didampingi <%= r.total_guru %> guru pengajar dan <%= r.total_orang_tua %> data orang tua
+          <p class="text-xs" style="color: <%= absensiHariIni.tidak_hadir > 0 ? 'var(--warning-text)' : 'var(--text-secondary)' %>;">
+            <%= absensiHariIni.tidak_hadir %> tidak hadir • cakupan <%= absensiHariIni.cakupan_persen %>% dari <%= r.total_siswa %> siswa aktif
           </p>
         </div>
 
@@ -203,6 +232,144 @@
         </div>
       </div>
     </section>
+
+    <!-- Seksi 1b: Populasi & Cakupan Data Master -->
+    <section aria-labelledby="populasi-heading" class="space-y-2">
+      <div class="flex items-center justify-between gap-3">
+        <h2 id="populasi-heading" class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Populasi &amp; Cakupan Data</h2>
+        <a href="/admin/master" class="text-xs font-semibold inline-flex items-center gap-1" style="color: var(--brand-on-tint);">
+          <span>Kelola Data Master</span>
+          <span class="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
+        </a>
+      </div>
+      <div class="rounded-xl border overflow-hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-px" style="background-color: var(--border-subtle); border-color: var(--border-subtle);">
+        <% [
+          { href: '/admin/master?tab=siswa', icon: 'groups', label: 'Siswa Aktif', value: r.total_siswa },
+          { href: '/admin/master?tab=guru', icon: 'badge', label: 'Guru', value: r.total_guru },
+          { href: '/admin/master?tab=kelas', icon: 'school', label: 'Kelas', value: r.total_kelas },
+          { href: '/admin/master?tab=mapel', icon: 'menu_book', label: 'Mata Pelajaran', value: r.total_mata_pelajaran },
+          { href: '/admin/master?tab=ortu', icon: 'family_restroom', label: 'Orang Tua', value: r.total_orang_tua },
+          { href: '/admin/master?tab=penugasan', icon: 'assignment_ind', label: 'Penugasan', value: r.total_penugasan }
+        ].forEach(function (item) { %>
+          <a href="<%= item.href %>" class="p-3.5 flex items-center gap-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] motion-safe-transition" style="background-color: var(--bg-surface);">
+            <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true" style="color: var(--brand-on-tint);"><%= item.icon %></span>
+            <span class="min-w-0">
+              <span class="block font-display font-bold text-lg leading-tight tabular-nums" style="color: var(--text-primary);"><%= item.value %></span>
+              <span class="block text-[11px] font-semibold uppercase tracking-wide truncate" style="color: var(--text-muted);"><%= item.label %></span>
+            </span>
+          </a>
+        <% }); %>
+      </div>
+    </section>
+
+    <!-- Seksi 1c: Tindak Lanjut Prioritas, Tren Absensi, dan Raport Terbaru -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <section aria-labelledby="tindak-lanjut-heading" class="lg:col-span-4 rounded-xl border overflow-hidden" style="background-color: var(--bg-surface); border-color: var(--border-subtle);">
+        <div class="p-4 border-b flex items-start justify-between gap-3" style="border-color: var(--border-subtle);">
+          <div class="space-y-0.5">
+            <h2 id="tindak-lanjut-heading" class="font-display font-bold text-sm" style="color: var(--text-primary);">Tindak Lanjut Prioritas</h2>
+            <p class="text-[11px]" style="color: var(--text-secondary);">Pekerjaan yang perlu diselesaikan admin.</p>
+          </div>
+          <span class="text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md" style="background-color: var(--bg-subtle); color: var(--text-muted);"><%= tindakLanjut.length %></span>
+        </div>
+        <% if (tindakLanjut.length === 0) { %>
+          <div class="p-5 text-center space-y-2">
+            <span class="material-symbols-outlined text-[26px]" aria-hidden="true" style="color: var(--brand-on-tint);">task_alt</span>
+            <p class="text-xs font-semibold" style="color: var(--text-primary);">Tidak ada tindak lanjut mendesak</p>
+            <p class="text-[11px]" style="color: var(--text-secondary);">Raport, nilai, absensi, dan email orang tua sudah lengkap.</p>
+          </div>
+        <% } else { %>
+          <ul class="divide-y" style="border-color: var(--border-subtle);">
+            <% tindakLanjut.forEach(function (item) { %>
+              <li>
+                <a href="<%= item.href %>" class="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] motion-safe-transition">
+                  <span class="flex items-center gap-2.5 min-w-0">
+                    <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true" style="color: <%= item.severity === 'danger' ? 'var(--danger-text)' : (item.severity === 'warning' ? 'var(--warning-text)' : 'var(--brand-on-tint)') %>;"><%= item.icon %></span>
+                    <span class="text-xs font-medium leading-snug" style="color: var(--text-primary);"><%= item.label %></span>
+                  </span>
+                  <span class="text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md shrink-0" style="background-color: <%= item.severity === 'danger' ? 'var(--danger-bg)' : (item.severity === 'warning' ? 'var(--warning-bg)' : 'var(--brand-tint)') %>; color: <%= item.severity === 'danger' ? 'var(--danger-text)' : (item.severity === 'warning' ? 'var(--warning-text)' : 'var(--brand-on-tint)') %>;"><%= item.count %></span>
+                </a>
+              </li>
+            <% }); %>
+          </ul>
+        <% } %>
+      </section>
+
+      <section aria-labelledby="tren-absensi-heading" class="lg:col-span-4 rounded-xl border overflow-hidden" style="background-color: var(--bg-surface); border-color: var(--border-subtle);">
+        <div class="p-4 border-b flex items-start justify-between gap-3" style="border-color: var(--border-subtle);">
+          <div class="space-y-0.5">
+            <h2 id="tren-absensi-heading" class="font-display font-bold text-sm" style="color: var(--text-primary);">Tren Absensi 7 Hari</h2>
+            <p class="text-[11px]" style="color: var(--text-secondary);">Kehadiran harian seluruh kelas.</p>
+          </div>
+          <span class="text-[11px] font-semibold tabular-nums shrink-0" style="color: var(--text-muted);"><%= absensiHariIni.total_tercatat %> hari ini</span>
+        </div>
+        <div class="p-4">
+          <% if (absensiMingguan.length === 0) { %>
+            <p class="text-xs text-center py-6" style="color: var(--text-muted);">Belum ada data absensi.</p>
+          <% } else { %>
+            <div class="flex items-end justify-between gap-2 h-28" role="img" aria-label="Grafik batang kehadiran tujuh hari terakhir">
+              <% absensiMingguan.forEach(function (d) {
+                const total = Number(d.total) || 0;
+                const hadir = Number(d.hadir) || 0;
+                const tidak = Number(d.tidak_hadir) || 0;
+                const pctHadir = total > 0 ? Math.round((hadir / total) * 100) : 0;
+                const pctTidak = total > 0 ? Math.round((tidak / total) * 100) : 0;
+              %>
+                <div class="flex-1 flex flex-col items-center gap-1.5 min-w-0" title="<%= labelHari(d.tanggal) %>: <%= hadir %> hadir, <%= tidak %> tidak hadir">
+                  <div class="w-full max-w-[26px] h-20 flex flex-col justify-end rounded-sm overflow-hidden" style="background-color: var(--bg-subtle);">
+                    <% if (total === 0) { %>
+                      <div class="w-full" style="height: 4px; background-color: var(--border-strong);"></div>
+                    <% } else { %>
+                      <% if (pctTidak > 0) { %>
+                        <div style="height: <%= pctTidak %>%; background-color: var(--danger-border);"></div>
+                      <% } %>
+                      <div style="height: <%= pctHadir %>%; background-color: var(--brand-primary);"></div>
+                    <% } %>
+                  </div>
+                  <span class="text-[10px] font-semibold uppercase" style="color: var(--text-muted);"><%= labelHari(d.tanggal) %></span>
+                  <span class="text-[10px] tabular-nums" style="color: var(--text-secondary);"><%= total %></span>
+                </div>
+              <% }); %>
+            </div>
+            <div class="flex items-center gap-3 pt-3 text-[11px]" style="color: var(--text-secondary);">
+              <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm" style="background-color: var(--brand-primary);"></span>Hadir</span>
+              <span class="inline-flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-sm" style="background-color: var(--danger-border);"></span>Tidak hadir</span>
+            </div>
+          <% } %>
+        </div>
+      </section>
+
+      <section aria-labelledby="rapor-terbaru-heading" class="lg:col-span-4 rounded-xl border overflow-hidden" style="background-color: var(--bg-surface); border-color: var(--border-subtle);">
+        <div class="p-4 border-b flex items-start justify-between gap-3" style="border-color: var(--border-subtle);">
+          <div class="space-y-0.5">
+            <h2 id="rapor-terbaru-heading" class="font-display font-bold text-sm" style="color: var(--text-primary);">Raport Terbaru</h2>
+            <p class="text-[11px]" style="color: var(--text-secondary);">Unggahan PDF terakhir semester ini.</p>
+          </div>
+          <a href="/rapor/monitoring" class="text-[11px] font-semibold shrink-0" style="color: var(--brand-on-tint);">Lihat semua</a>
+        </div>
+        <% if (raporTerbaru.length === 0) { %>
+          <div class="p-5 text-center space-y-2">
+            <span class="material-symbols-outlined text-[26px]" aria-hidden="true" style="color: var(--text-muted);">picture_as_pdf</span>
+            <p class="text-xs font-semibold" style="color: var(--text-primary);">Belum ada raport diunggah</p>
+            <p class="text-[11px]" style="color: var(--text-secondary);">Unggahan PDF akan tampil di sini setelah guru menyelesaikannya.</p>
+          </div>
+        <% } else { %>
+          <ul class="divide-y" style="border-color: var(--border-subtle);">
+            <% raporTerbaru.forEach(function (rp) { %>
+              <li class="px-4 py-2.5 flex items-center justify-between gap-3">
+                <span class="min-w-0">
+                  <span class="block text-xs font-semibold truncate" style="color: var(--text-primary);"><%= rp.nama_siswa %></span>
+                  <span class="block text-[11px]" style="color: var(--text-muted);"><%= rp.nama_kelas || 'Tanpa kelas' %> • <%= formatWaktu(rp.diunggah_pada) %></span>
+                </span>
+                <% if (rp.id_kelas) { %>
+                  <a href="/rapor/monitoring?kelas=<%= rp.id_kelas %>" class="text-[11px] font-semibold shrink-0" style="color: var(--brand-on-tint);">Lihat</a>
+                <% } %>
+              </li>
+            <% }); %>
+          </ul>
+        <% } %>
+      </section>
+    </div>
 
     <!-- Seksi 2 (Focal Point Utama): Leger Kesiapan Rombongan Belajar -->
     <section

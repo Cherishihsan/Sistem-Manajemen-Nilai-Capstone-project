@@ -19,7 +19,7 @@ Aplikasi web responsif untuk pengelolaan data master akademik, absensi harian wa
 
 ### Prasyarat
 - **Node.js** v18+ dan **npm**
-- **MySQL 8.0+** / **MariaDB 10.6+**
+- **PostgreSQL 13+** (bawaan, sesuai `.env`) atau **MySQL 8.0+ / MariaDB 10.6+**
 - **Python 3.10+** (opsional, untuk menjalankan skrip verifikasi skema cepat)
 
 ### Langkah demi Langkah
@@ -32,7 +32,10 @@ Aplikasi web responsif untuk pengelolaan data master akademik, absensi harian wa
 
 2. **Impor skema SQL 13 tabel (opsional jika menggunakan Sequelize sync)**:
    ```bash
-   mysql -u root -p < database/schema_simnilai_v3.sql
+   # PostgreSQL
+   psql -U postgres -d simnilai -f database/schema_simnilai_v3_postgres.sql
+   # MySQL / MariaDB
+   mysql -u root -p simnilai < database/schema_simnilai_v3.sql
    ```
 
 3. **Instal dependensi paket**:
@@ -76,3 +79,23 @@ Aplikasi web responsif untuk pengelolaan data master akademik, absensi harian wa
   ```bash
   python tests/verify_simnilai_v3.py
   ```
+
+## 5. Verifikasi CRUD Data Master oleh Admin
+
+```bash
+npm run test:master
+```
+
+Perintah ini otomatis membuat database uji terpisah `simnilai_crud_test` (tidak menyentuh database utama), menjalankan 92 pemeriksaan, lalu menghapus database uji tersebut. Cakupannya: login admin + CSRF, render 8 tab data master, CRUD 9 entitas (users, guru, kelas, siswa, orang tua, mata pelajaran, semester, penugasan, komponen nilai), pengaman penghapusan, validasi input, dan otorisasi peran.
+
+**Pengaman penghapusan data master.** Relasi database memakai `ON DELETE CASCADE`, sehingga penghapusan langsung dapat membawa data turunan. Karena itu controller menolak penghapusan apabila data masih terkait:
+
+| Data | Ditolak dihapus bila masih memiliki |
+|---|---|
+| Kelas | siswa, penugasan guru, atau catatan absensi |
+| Guru | kelas sebagai wali, penugasan mengajar, nilai, rapor, atau absensi |
+| Akun guru (tab Akun Pengguna) | profil guru (hapus lewat tab Data Guru atau nonaktifkan akun) |
+| Siswa | absensi, nilai, atau rapor (ubah status menjadi `lulus`/`keluar`) |
+| Mata pelajaran | penugasan guru atau komponen nilai |
+| Semester | penugasan guru, komponen nilai, atau rapor |
+| Komponen nilai | nilai siswa |

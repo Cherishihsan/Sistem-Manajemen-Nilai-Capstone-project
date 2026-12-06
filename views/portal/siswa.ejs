@@ -12,24 +12,41 @@
   const raporList = typeof rapor !== 'undefined' && Array.isArray(rapor) ? rapor : [];
   const isOrtu = user && user.role === 'orang_tua';
   const semAktifLabel = typeof activeSemesterLabel !== 'undefined' ? activeSemesterLabel : 'Ganjil 2026/2027';
+
+  // Navigasi kembali sesuai peran. Admin kembali ke pemilihan kelas,
+  // orang tua ke daftar anak, guru/siswa ke dashboard.
+  let backHref = '/dashboard';
+  let backLabel = 'Kembali ke Dashboard';
+  if (isOrtu) {
+    backHref = '/portal/anak';
+    backLabel = 'Kembali ke Pilihan Anak';
+  } else if (user && user.role === 'admin') {
+    backHref = '/admin/master?tab=siswa';
+    backLabel = 'Kembali ke Pilihan Kelas';
+  }
 %>
 <div class="flex flex-col w-full">
   <div class="px-gutter-desktop py-space-lg space-y-5 max-w-6xl mx-auto w-full">
-    <% if (isOrtu) { %>
-      <div class="flex items-center justify-between">
-        <a
-          href="/portal/anak"
-          class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#005338] transition-colors"
-        >
-          <span class="material-symbols-outlined text-[16px]">arrow_back</span>
-          <span>Kembali ke Pilihan Anak</span>
-        </a>
+    <div class="flex items-center justify-between">
+      <a
+        href="<%= backHref %>"
+        class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#005338] transition-colors"
+      >
+        <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+        <span><%= backLabel %></span>
+      </a>
+      <% if (isOrtu) { %>
         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-[#005338] text-xs font-bold uppercase tracking-wider">
           <span class="material-symbols-outlined text-[14px]">looks_two</span>
           <span>Langkah 2 dari 2 • Rekap Akademik Siswa</span>
         </span>
-      </div>
-    <% } %>
+      <% } else if (user && user.role === 'admin') { %>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-[#005338] text-xs font-bold uppercase tracking-wider">
+          <span class="material-symbols-outlined text-[14px]">person</span>
+          <span>Detail Siswa • <%= s.kelas ? s.kelas.nama : 'Tanpa Kelas' %></span>
+        </span>
+      <% } %>
+    </div>
 
     <!-- Header Profil Siswa -->
     <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -88,7 +105,7 @@
                 </div>
                 <div>
                   <div class="text-sm font-bold text-slate-900">
-                    Raport Semester <%= r.semester ? (r.semester.nama.toUpperCase() + ' ' + r.semester.tahun_ajaran) : semAktifLabel %>
+                    Raport Semester <%= r.semester ? (String(r.semester.semester || '').toUpperCase() + ' ' + r.semester.tahun_ajaran) : semAktifLabel %>
                   </div>
                   <div class="text-xs text-slate-500">
                     Diunggah: <%= new Date(r.diunggah_pada).toLocaleString('id-ID') %>
