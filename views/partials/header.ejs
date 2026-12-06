@@ -7,42 +7,139 @@
   };
   const displayName = user && user.nama ? user.nama : 'Pengguna SIMNILAI';
   const displayRole = user && user.role ? (roleLabelMap[user.role] || user.role) : 'Sesi Aktif';
+  const initials = String(displayName)
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(function (part) { return part[0].toUpperCase(); })
+    .join('') || 'SN';
+
+  const semAktifObj = (typeof data !== 'undefined' && data && data.semester_aktif)
+    ? data.semester_aktif
+    : null;
+  const semText = semAktifObj
+    ? (semAktifObj.semester + ' ' + semAktifObj.tahun_ajaran)
+    : 'Ganjil 2026/2027';
+
+  const failedEmails = (typeof data !== 'undefined' && data && data.ringkasan && typeof data.ringkasan.notifikasi_email_gagal === 'number')
+    ? data.ringkasan.notifikasi_email_gagal
+    : 0;
 %>
-<header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest border-b border-slate-200 z-40 flex items-center justify-between px-gutter-desktop">
-  <div class="flex items-center gap-space-lg">
-    <div class="inline-flex items-center gap-space-xs px-space-md py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#005338] font-label-md text-label-md">
-      <span class="material-symbols-outlined text-[#005338] text-[16px]">event_available</span>
-      <span>Semester Aktif: Ganjil 2026/2027</span>
+<header
+  class="app-header-offset fixed top-0 right-0 h-14 lg:h-16 border-b z-30 flex items-center justify-between px-3 sm:px-6 gap-2 motion-safe-transition"
+  style="background-color: var(--bg-surface); border-color: var(--border-subtle);"
+>
+  <div class="flex items-center gap-2.5 min-w-0">
+    <!-- Tombol Menu Laci Berlabel pada Layar Kecil (R-03 & R-39) -->
+    <button
+      type="button"
+      id="mobile-menu-trigger"
+      aria-expanded="false"
+      aria-controls="app-sidebar"
+      onclick="openMobileDrawer()"
+      class="lg:hidden min-h-[44px] px-3 rounded-lg border inline-flex items-center gap-1.5 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 motion-safe-transition shrink-0"
+      style="border-color: var(--border-strong); color: var(--text-primary);"
+    >
+      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+      <span>Menu</span>
+    </button>
+
+    <div
+      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-semibold truncate"
+      style="background-color: var(--brand-tint); border-color: var(--border-subtle); color: var(--brand-on-tint);"
+    >
+      <span class="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">event_available</span>
+      <span class="truncate">Semester <%= semText %></span>
     </div>
-    <div class="hidden xl:flex items-center gap-space-xs font-body-sm text-body-sm text-slate-500">
-      <span class="material-symbols-outlined text-[16px]">schedule</span>
-      <span id="live-wib-clock">Rabu, 18 Nov 2026 • WIB</span>
+
+    <div class="hidden xl:flex items-center gap-1.5 text-xs tabular-nums" style="color: var(--text-muted);">
+      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">schedule</span>
+      <span id="live-wib-clock">Memuat waktu WIB...</span>
     </div>
   </div>
 
-  <div class="flex items-center gap-space-lg">
-    <div class="relative flex items-center">
-      <a href="/dashboard" class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 hover:bg-slate-100 hover:text-on-surface transition-colors relative" title="Notifikasi Sistem">
-        <span class="material-symbols-outlined text-[22px]">notifications</span>
-        <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-error ring-2 ring-white"></span>
+  <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+    <!-- Sakelar Mode Terang / Gelap yang Berfungsi Penuh (R-21 & R-34) -->
+    <button
+      type="button"
+      id="theme-toggle-btn"
+      onclick="toggleAppTheme()"
+      aria-pressed="false"
+      aria-label="Ganti ke mode gelap"
+      class="min-h-[44px] min-w-[44px] px-2.5 rounded-lg border inline-flex items-center justify-center gap-1.5 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 motion-safe-transition"
+      style="border-color: var(--border-strong); color: var(--text-primary);"
+    >
+      <span id="theme-toggle-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
+      <span id="theme-toggle-label" class="hidden sm:inline">Gelap</span>
+    </button>
+
+    <% if (user && user.role === 'admin') { %>
+      <a
+        href="/dashboard#antrean-email"
+        aria-label="Antrean notifikasi email<%= failedEmails > 0 ? ' (' + failedEmails + ' gagal)' : '' %>"
+        title="Lompat ke antrean notifikasi email"
+        class="min-h-[44px] min-w-[44px] px-2.5 rounded-lg border inline-flex items-center justify-center gap-1.5 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5 active:scale-95 motion-safe-transition"
+        style="border-color: <%= failedEmails > 0 ? 'var(--danger-border)' : 'var(--border-subtle)' %>; color: <%= failedEmails > 0 ? 'var(--danger-text)' : 'var(--text-secondary)' %>; background-color: <%= failedEmails > 0 ? 'var(--danger-bg)' : 'transparent' %>;"
+      >
+        <span class="material-symbols-outlined text-[19px]" aria-hidden="true">mail</span>
+        <% if (failedEmails > 0) { %>
+          <span class="tabular-nums font-bold"><%= failedEmails %> Gagal</span>
+        <% } %>
       </a>
-    </div>
-    <div class="flex items-center gap-space-md pl-space-sm">
-      <div class="flex flex-col text-right leading-none">
-        <span class="font-label-md text-label-md text-on-surface"><%= displayName %></span>
-        <span class="font-label-sm text-label-sm text-[#005338] font-semibold mt-1"><%= displayRole %></span>
+    <% } %>
+
+    <div class="hidden md:flex items-center gap-2.5 pl-2 border-l" style="border-color: var(--border-subtle);">
+      <div class="flex flex-col text-right leading-tight">
+        <span class="text-xs font-semibold" style="color: var(--text-primary);"><%= displayName %></span>
+        <span class="text-[11px] font-medium" style="color: var(--brand-on-tint);"><%= displayRole %></span>
       </div>
-      <div class="w-8 h-8 rounded-full bg-[#005338] flex items-center justify-center">
-        <span class="material-symbols-outlined text-white text-[18px]">person</span>
+      <div
+        class="w-9 h-9 rounded-lg flex items-center justify-center text-xs font-display font-bold shrink-0"
+        style="background-color: var(--brand-primary); color: var(--brand-on-primary);"
+        aria-hidden="true"
+      >
+        <%= initials %>
       </div>
-      <a href="/logout" class="p-1.5 rounded-lg text-slate-500 hover:text-red-700 hover:bg-red-50 transition-colors" title="Keluar Sesi">
-        <span class="material-symbols-outlined text-[20px]">logout</span>
-      </a>
     </div>
+
+    <a
+      href="/logout"
+      aria-label="Keluar sesi"
+      title="Keluar Sesi"
+      class="min-h-[44px] min-w-[44px] rounded-lg inline-flex items-center justify-center hover:bg-red-500/10 active:scale-95 motion-safe-transition"
+      style="color: var(--danger-text);"
+    >
+      <span class="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+    </a>
   </div>
 </header>
+
 <script>
-  (function() {
+  function syncThemeButtonState() {
+    var isDark = document.documentElement.classList.contains('dark');
+    var btn = document.getElementById('theme-toggle-btn');
+    var icon = document.getElementById('theme-toggle-icon');
+    var label = document.getElementById('theme-toggle-label');
+    if (btn) {
+      btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+      btn.setAttribute('aria-label', isDark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap');
+    }
+    if (icon) icon.textContent = isDark ? 'light_mode' : 'dark_mode';
+    if (label) label.textContent = isDark ? 'Terang' : 'Gelap';
+  }
+
+  function toggleAppTheme() {
+    var html = document.documentElement;
+    html.classList.toggle('dark');
+    var isDark = html.classList.contains('dark');
+    try {
+      localStorage.setItem('simnilai_theme', isDark ? 'dark' : 'light');
+    } catch (e) {}
+    syncThemeButtonState();
+  }
+
+  (function () {
+    syncThemeButtonState();
     var el = document.getElementById('live-wib-clock');
     if (!el) return;
     var now = new Date();

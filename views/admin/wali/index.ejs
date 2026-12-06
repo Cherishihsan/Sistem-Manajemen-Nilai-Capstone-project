@@ -1,0 +1,58 @@
+<div class="card">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <h2>Kelola Data Wali Murid</h2>
+    <a href="/admin/wali/create" class="btn btn-primary">+ Tambah Wali</a>
+  </div>
+
+  <form method="GET" action="" style="margin-bottom: 20px;">
+    <div class="form-group" style="display: flex; gap: 10px;">
+      <input type="text" name="search" class="form-control" placeholder="Cari Nama / No WA..." value="<%= typeof search !== 'undefined' ? search : '' %>">
+      <button type="submit" class="btn btn-secondary">Cari</button>
+    </div>
+  </form>
+
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>No</th>
+          <th>Nama Wali</th>
+          <th>Hubungan</th>
+          <th>No. WhatsApp</th>
+          <th>Email</th>
+          <th>Jumlah Anak</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (parents && parents.length > 0) { %>
+          <% parents.forEach((w, i) => { %>
+          <tr>
+            <td><%= i + 1 %></td>
+            <td><%= w.nama_wali %></td>
+            <td><%= w.hubungan %></td>
+            <td><%= w.nomor_whatsapp %></td>
+            <td><%= w.email || '-' %></td>
+            <td><%= w.Murids ? w.Murids.length : 0 %></td>
+            <td>
+              <a href="/admin/wali/<%= w.id %>/edit" class="btn btn-secondary" style="padding: 4px 8px;">Edit</a>
+              <form action="/admin/wali/<%= w.id %>/delete" method="POST" style="display:inline;" onsubmit="return confirm('Yakin ingin menghapus wali ini?');">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-danger" style="padding: 4px 8px;">Hapus</button>
+              </form>
+            </td>
+          </tr>
+          <% }) %>
+        <% } else { %>
+          <tr><td colspan="7" style="text-align: center;">Tidak ada data.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+  
+  <%- include('../../partials/pagination', { baseUrl: '/admin/wali', currentPage: currentPage || 1, totalPages: totalPages || 1 }) %>
+</div>
+
+<% if (typeof flash !== 'undefined' && flash && flash.message) { %>
+<script>document.addEventListener('DOMContentLoaded', () => showToast('<%= flash.message %>', '<%= flash.type %>'));</script>
+<% } %>

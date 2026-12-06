@@ -2,157 +2,349 @@
   const pathNow = typeof currentPath !== 'undefined' ? currentPath : '/dashboard';
   const queryNow = typeof currentQuery !== 'undefined' ? currentQuery : {};
   const tabNow = queryNow.tab || (pathNow.startsWith('/admin/master') ? 'guru' : '');
-  const activeClass = 'bg-[#005338] text-white font-label-md rounded-xl shadow-sm';
-  const inactiveClass = 'text-slate-600 hover:bg-emerald-50 hover:text-[#005338] font-body-md';
+
+  function navItemAttrs(isActive) {
+    return isActive ? 'aria-current="page"' : '';
+  }
 %>
-<aside class="fixed left-0 top-0 h-full w-64 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-50 flex flex-col justify-between border-r border-slate-200 overflow-y-auto">
+<!-- Backdrop Laci Navigasi Mobile -->
+<div
+  id="sidebar-backdrop"
+  onclick="closeMobileDrawer()"
+  class="fixed inset-0 bg-slate-950/50 z-40 hidden lg:hidden"
+  aria-hidden="true"
+></div>
+
+<aside
+  id="app-sidebar"
+  aria-label="Bilah sisi aplikasi"
+  class="fixed left-0 top-0 bottom-0 z-50 w-72 max-w-[85vw] lg:w-[var(--sidebar-width)] lg:max-w-none -translate-x-full lg:translate-x-0 border-r flex flex-col justify-between overflow-y-auto overflow-x-hidden motion-safe-transition"
+  style="background-color: var(--bg-surface); border-color: var(--border-subtle);"
+>
   <div class="flex flex-col">
-    <!-- Brand Logo -->
-    <div class="h-16 px-space-lg flex items-center gap-space-sm bg-surface-container-lowest border-b border-slate-100 shrink-0">
-      <div class="w-9 h-9 rounded-xl bg-[#005338] flex items-center justify-center text-white shadow-sm">
-        <span class="material-symbols-outlined text-[20px]">school</span>
-      </div>
-      <div class="flex flex-col leading-tight">
-        <span class="font-headline-md text-headline-md tracking-tight text-on-surface">SIMNILAI</span>
-        <span class="font-label-sm text-label-sm uppercase tracking-wider text-[#005338]">SMAN 1 Nusantara</span>
-      </div>
+    <!-- Identitas Sekolah & Kontrol Ciutkan / Tutup -->
+    <div class="h-14 lg:h-16 px-3.5 flex items-center justify-between gap-2 border-b shrink-0 rail-center" style="border-color: var(--border-subtle);">
+      <a href="/dashboard" class="flex items-center gap-2.5 min-w-0 py-1 rounded-lg" title="SIMNILAI SMAN 1 Nusantara">
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center font-display font-bold text-sm shrink-0" style="background-color: var(--brand-primary); color: var(--brand-on-primary);" aria-hidden="true">
+          SN
+        </div>
+        <div class="flex flex-col leading-tight min-w-0 rail-hide">
+          <span class="font-display font-bold text-base tracking-tight truncate" style="color: var(--text-primary);">SIMNILAI</span>
+          <span class="text-[11px] font-semibold uppercase tracking-wider truncate" style="color: var(--brand-on-tint);">SMAN 1 Nusantara</span>
+        </div>
+      </a>
+
+      <!-- Tombol Tutup Laci pada Mobile -->
+      <button
+        type="button"
+        id="mobile-drawer-close"
+        onclick="closeMobileDrawer()"
+        aria-label="Tutup menu navigasi"
+        class="lg:hidden min-w-[44px] min-h-[44px] rounded-lg inline-flex items-center justify-center hover:opacity-80 active:scale-95"
+        style="color: var(--text-secondary);"
+      >
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">close</span>
+      </button>
     </div>
 
-    <div class="px-space-md pt-space-sm pb-1">
-      <span class="font-label-sm text-label-sm uppercase tracking-wider text-slate-400 px-space-sm">Menu Akademik</span>
-    </div>
+    <nav aria-label="Navigasi utama" class="flex flex-col gap-1 p-2.5">
+      <div class="px-2.5 pt-1.5 pb-1 rail-hide">
+        <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--text-muted);">Menu Akademik</span>
+      </div>
 
-    <nav class="flex flex-col gap-1 px-space-md">
-      <a href="/dashboard" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= pathNow === '/dashboard' ? activeClass : inactiveClass %>">
-        <span class="material-symbols-outlined text-[20px]">space_dashboard</span>
-        <span>Dashboard</span>
+      <%
+        const isDash = pathNow === '/dashboard';
+      %>
+      <a
+        href="/dashboard"
+        <%- navItemAttrs(isDash) %>
+        title="Dashboard"
+        aria-label="Dashboard"
+        class="rail-center min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium motion-safe-transition border-l-4 <%= isDash ? 'font-semibold' : 'border-transparent hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99]' %>"
+        style="<%= isDash ? 'background-color: var(--brand-tint); color: var(--brand-on-tint); border-left-color: var(--brand-on-tint);' : 'color: var(--text-secondary);' %>"
+      >
+        <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">space_dashboard</span>
+        <span class="rail-hide truncate">Dashboard</span>
       </a>
 
       <% if (!user || user.role === 'guru' || user.role === 'admin') { %>
-        <a href="/nilai" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= pathNow.startsWith('/nilai') ? activeClass : inactiveClass %>">
-          <span class="material-symbols-outlined text-[20px]">edit_note</span>
-          <span>Input Nilai</span>
+        <%
+          const isNilai = pathNow.startsWith('/nilai');
+          const isAbsensi = pathNow.startsWith('/absensi');
+          const isRapor = pathNow === '/rapor';
+          const isMonitoring = pathNow.startsWith('/rapor/monitoring');
+        %>
+        <a
+          href="/nilai"
+          <%- navItemAttrs(isNilai) %>
+          title="Input Nilai"
+          aria-label="Input Nilai"
+          class="rail-center min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium motion-safe-transition border-l-4 <%= isNilai ? 'font-semibold' : 'border-transparent hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99]' %>"
+          style="<%= isNilai ? 'background-color: var(--brand-tint); color: var(--brand-on-tint); border-left-color: var(--brand-on-tint);' : 'color: var(--text-secondary);' %>"
+        >
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">edit_note</span>
+          <span class="rail-hide truncate">Input Nilai</span>
         </a>
-        <a href="/absensi" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= pathNow.startsWith('/absensi') ? activeClass : inactiveClass %>">
-          <span class="material-symbols-outlined text-[20px]">how_to_reg</span>
-          <span>Absensi Harian</span>
+
+        <a
+          href="/absensi"
+          <%- navItemAttrs(isAbsensi) %>
+          title="Absensi Harian"
+          aria-label="Absensi Harian"
+          class="rail-center min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium motion-safe-transition border-l-4 <%= isAbsensi ? 'font-semibold' : 'border-transparent hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99]' %>"
+          style="<%= isAbsensi ? 'background-color: var(--brand-tint); color: var(--brand-on-tint); border-left-color: var(--brand-on-tint);' : 'color: var(--text-secondary);' %>"
+        >
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">how_to_reg</span>
+          <span class="rail-hide truncate">Absensi Harian</span>
         </a>
-        <a href="/rapor" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= pathNow === '/rapor' ? activeClass : inactiveClass %>">
-          <span class="material-symbols-outlined text-[20px]">picture_as_pdf</span>
-          <span>Arsip Raport PDF</span>
+
+        <a
+          href="/rapor"
+          <%- navItemAttrs(isRapor) %>
+          title="Arsip Raport PDF"
+          aria-label="Arsip Raport PDF"
+          class="rail-center min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium motion-safe-transition border-l-4 <%= isRapor ? 'font-semibold' : 'border-transparent hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99]' %>"
+          style="<%= isRapor ? 'background-color: var(--brand-tint); color: var(--brand-on-tint); border-left-color: var(--brand-on-tint);' : 'color: var(--text-secondary);' %>"
+        >
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">picture_as_pdf</span>
+          <span class="rail-hide truncate">Arsip Raport PDF</span>
         </a>
-        <a href="/rapor/monitoring" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= pathNow.startsWith('/rapor/monitoring') ? activeClass : inactiveClass %>">
-          <span class="material-symbols-outlined text-[20px]">analytics</span>
-          <span>Monitoring Raport</span>
+
+        <a
+          href="/rapor/monitoring"
+          <%- navItemAttrs(isMonitoring) %>
+          title="Monitoring Raport"
+          aria-label="Monitoring Raport"
+          class="rail-center min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium motion-safe-transition border-l-4 <%= isMonitoring ? 'font-semibold' : 'border-transparent hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99]' %>"
+          style="<%= isMonitoring ? 'background-color: var(--brand-tint); color: var(--brand-on-tint); border-left-color: var(--brand-on-tint);' : 'color: var(--text-secondary);' %>"
+        >
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">analytics</span>
+          <span class="rail-hide truncate">Monitoring Raport</span>
         </a>
       <% } %>
 
       <% if (user && user.role === 'siswa') { %>
-        <a href="/portal/siswa/<%= user.id_siswa %>" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= pathNow.startsWith('/portal/siswa') ? activeClass : inactiveClass %>">
-          <span class="material-symbols-outlined text-[20px]">person_book</span>
-          <span>Portal Akademik Siswa</span>
+        <%
+          const isPortalSiswa = pathNow.startsWith('/portal/siswa');
+          const isRaporSiswa = pathNow === '/rapor';
+        %>
+        <a
+          href="/portal/siswa/<%= user.id_siswa %>"
+          <%- navItemAttrs(isPortalSiswa) %>
+          title="Portal Akademik Siswa"
+          aria-label="Portal Akademik Siswa"
+          class="rail-center min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium motion-safe-transition border-l-4 <%= isPortalSiswa ? 'font-semibold' : 'border-transparent hover:bg-black/5 dark:hover:bg-white/5' %>"
+          style="<%= isPortalSiswa ? 'background-color: var(--brand-tint); color: var(--brand-on-tint); border-left-color: var(--brand-on-tint);' : 'color: var(--text-secondary);' %>"
+        >
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">person_book</span>
+          <span class="rail-hide truncate">Portal Akademik Siswa</span>
         </a>
-        <a href="/rapor" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= pathNow === '/rapor' ? activeClass : inactiveClass %>">
-          <span class="material-symbols-outlined text-[20px]">picture_as_pdf</span>
-          <span>Unduh Raport PDF</span>
+        <a
+          href="/rapor"
+          <%- navItemAttrs(isRaporSiswa) %>
+          title="Unduh Raport PDF"
+          aria-label="Unduh Raport PDF"
+          class="rail-center min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium motion-safe-transition border-l-4 <%= isRaporSiswa ? 'font-semibold' : 'border-transparent hover:bg-black/5 dark:hover:bg-white/5' %>"
+          style="<%= isRaporSiswa ? 'background-color: var(--brand-tint); color: var(--brand-on-tint); border-left-color: var(--brand-on-tint);' : 'color: var(--text-secondary);' %>"
+        >
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">picture_as_pdf</span>
+          <span class="rail-hide truncate">Unduh Raport PDF</span>
         </a>
       <% } %>
 
       <% if (user && user.role === 'orang_tua') { %>
-        <a href="/portal/anak" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= pathNow.startsWith('/portal') ? activeClass : inactiveClass %>">
-          <span class="material-symbols-outlined text-[20px]">family_restroom</span>
-          <span>Portal Orang Tua</span>
+        <%
+          const isPortalOrtu = pathNow.startsWith('/portal');
+          const isRaporOrtu = pathNow === '/rapor';
+        %>
+        <a
+          href="/portal/anak"
+          <%- navItemAttrs(isPortalOrtu) %>
+          title="Portal Orang Tua"
+          aria-label="Portal Orang Tua"
+          class="rail-center min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium motion-safe-transition border-l-4 <%= isPortalOrtu ? 'font-semibold' : 'border-transparent hover:bg-black/5 dark:hover:bg-white/5' %>"
+          style="<%= isPortalOrtu ? 'background-color: var(--brand-tint); color: var(--brand-on-tint); border-left-color: var(--brand-on-tint);' : 'color: var(--text-secondary);' %>"
+        >
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">family_restroom</span>
+          <span class="rail-hide truncate">Portal Orang Tua</span>
         </a>
-        <a href="/rapor" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= pathNow === '/rapor' ? activeClass : inactiveClass %>">
-          <span class="material-symbols-outlined text-[20px]">picture_as_pdf</span>
-          <span>Unduh Raport Anak</span>
+        <a
+          href="/rapor"
+          <%- navItemAttrs(isRaporOrtu) %>
+          title="Unduh Raport Anak"
+          aria-label="Unduh Raport Anak"
+          class="rail-center min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium motion-safe-transition border-l-4 <%= isRaporOrtu ? 'font-semibold' : 'border-transparent hover:bg-black/5 dark:hover:bg-white/5' %>"
+          style="<%= isRaporOrtu ? 'background-color: var(--brand-tint); color: var(--brand-on-tint); border-left-color: var(--brand-on-tint);' : 'color: var(--text-secondary);' %>"
+        >
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">picture_as_pdf</span>
+          <span class="rail-hide truncate">Unduh Raport Anak</span>
         </a>
       <% } %>
 
       <% if (!user || user.role === 'admin') { %>
-        <div class="pt-3 pb-1">
+        <div class="pt-3 pb-0.5 rail-hide">
           <button
             type="button"
+            id="master-menu-toggle"
+            aria-expanded="true"
+            aria-controls="master-menu-items"
             onclick="toggleMasterMenu()"
-            class="w-full flex items-center justify-between px-space-sm py-1 text-left font-label-sm text-label-sm uppercase tracking-wider text-slate-500 hover:text-[#005338]"
+            class="w-full min-h-[44px] flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left text-[11px] font-bold uppercase tracking-wider hover:bg-black/5 dark:hover:bg-white/5 motion-safe-transition"
+            style="color: var(--text-muted);"
           >
             <span>Data Master Sekolah</span>
-            <span id="master-menu-chevron" class="material-symbols-outlined text-[16px]">expand_more</span>
+            <span id="master-menu-chevron" class="material-symbols-outlined text-[18px]" aria-hidden="true">expand_more</span>
           </button>
         </div>
 
-        <!-- Tombol Terpisah per Modul Data Master -->
         <div id="master-menu-items" class="flex flex-col gap-1">
-          <a href="/admin/master?tab=guru" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= (pathNow.startsWith('/admin/master') && tabNow === 'guru') ? activeClass : inactiveClass %>">
-            <span class="material-symbols-outlined text-[19px]">badge</span>
-            <span>Data Guru</span>
-          </a>
-          <a href="/admin/master?tab=siswa" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= (pathNow.startsWith('/admin/master') && tabNow === 'siswa') ? activeClass : inactiveClass %>">
-            <span class="material-symbols-outlined text-[19px]">groups</span>
-            <span>Data Siswa</span>
-          </a>
-          <a href="/admin/master?tab=kelas" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= (pathNow.startsWith('/admin/master') && tabNow === 'kelas') ? activeClass : inactiveClass %>">
-            <span class="material-symbols-outlined text-[19px]">meeting_room</span>
-            <span>Data Kelas &amp; Wali</span>
-          </a>
-          <a href="/admin/master?tab=mapel" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= (pathNow.startsWith('/admin/master') && tabNow === 'mapel') ? activeClass : inactiveClass %>">
-            <span class="material-symbols-outlined text-[19px]">menu_book</span>
-            <span>Data Mapel</span>
-          </a>
-          <a href="/admin/master?tab=semester" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= (pathNow.startsWith('/admin/master') && tabNow === 'semester') ? activeClass : inactiveClass %>">
-            <span class="material-symbols-outlined text-[19px]">calendar_month</span>
-            <span>Data Semester</span>
-          </a>
-          <a href="/admin/master?tab=ortu" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= (pathNow.startsWith('/admin/master') && tabNow === 'ortu') ? activeClass : inactiveClass %>">
-            <span class="material-symbols-outlined text-[19px]">family_restroom</span>
-            <span>Data Orang Tua</span>
-          </a>
-          <a href="/admin/master?tab=penugasan" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= (pathNow.startsWith('/admin/master') && tabNow === 'penugasan') ? activeClass : inactiveClass %>">
-            <span class="material-symbols-outlined text-[19px]">assignment_ind</span>
-            <span>Penugasan Guru Mapel</span>
-          </a>
-          <a href="/admin/master?tab=users" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= (pathNow.startsWith('/admin/master') && tabNow === 'users') ? activeClass : inactiveClass %>">
-            <span class="material-symbols-outlined text-[19px]">manage_accounts</span>
-            <span>Data Akun &amp; Users</span>
-          </a>
+          <%
+            const masterLinks = [
+              { tab: 'guru', icon: 'badge', label: 'Data Guru' },
+              { tab: 'siswa', icon: 'groups', label: 'Data Siswa' },
+              { tab: 'kelas', icon: 'meeting_room', label: 'Data Kelas & Wali' },
+              { tab: 'mapel', icon: 'menu_book', label: 'Data Mapel' },
+              { tab: 'semester', icon: 'calendar_month', label: 'Data Semester' },
+              { tab: 'ortu', icon: 'family_restroom', label: 'Data Orang Tua' },
+              { tab: 'penugasan', icon: 'assignment_ind', label: 'Penugasan Guru Mapel' },
+              { tab: 'users', icon: 'manage_accounts', label: 'Data Akun & Users' }
+            ];
+            masterLinks.forEach(function(item) {
+              const isMasterActive = pathNow.startsWith('/admin/master') && tabNow === item.tab;
+          %>
+            <a
+              href="/admin/master?tab=<%= item.tab %>"
+              <%- navItemAttrs(isMasterActive) %>
+              title="<%= item.label %>"
+              aria-label="<%= item.label %>"
+              class="rail-center min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium motion-safe-transition border-l-4 <%= isMasterActive ? 'font-semibold' : 'border-transparent hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99]' %>"
+              style="<%= isMasterActive ? 'background-color: var(--brand-tint); color: var(--brand-on-tint); border-left-color: var(--brand-on-tint);' : 'color: var(--text-secondary);' %>"
+            >
+              <span class="material-symbols-outlined text-[19px] shrink-0" aria-hidden="true"><%= item.icon %></span>
+              <span class="rail-hide truncate"><%= item.label %></span>
+            </a>
+          <% }) %>
         </div>
       <% } %>
 
-      <div class="pt-3 pb-1">
-        <span class="font-label-sm text-label-sm uppercase tracking-wider text-slate-400 px-space-sm">Laporan &amp; Sesi</span>
+      <div class="pt-3 pb-1 rail-hide">
+        <span class="px-2.5 text-[11px] font-bold uppercase tracking-wider" style="color: var(--text-muted);">Laporan &amp; Sesi</span>
       </div>
 
       <% if (!user || user.role === 'admin' || user.role === 'guru') { %>
-        <a href="/laporan" class="flex items-center gap-space-md px-space-md py-2 rounded-xl transition-colors text-body-md <%= pathNow.startsWith('/laporan') ? activeClass : inactiveClass %>">
-          <span class="material-symbols-outlined text-[20px]">summarize</span>
-          <span>Laporan &amp; Rekap (.xlsx)</span>
+        <% const isLaporan = pathNow.startsWith('/laporan'); %>
+        <a
+          href="/laporan"
+          <%- navItemAttrs(isLaporan) %>
+          title="Laporan & Rekap (.xlsx)"
+          aria-label="Laporan dan Rekap Excel"
+          class="rail-center min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium motion-safe-transition border-l-4 <%= isLaporan ? 'font-semibold' : 'border-transparent hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99]' %>"
+          style="<%= isLaporan ? 'background-color: var(--brand-tint); color: var(--brand-on-tint); border-left-color: var(--brand-on-tint);' : 'color: var(--text-secondary);' %>"
+        >
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">summarize</span>
+          <span class="rail-hide truncate">Laporan &amp; Rekap (.xlsx)</span>
         </a>
       <% } %>
 
-      <a href="/logout" class="flex items-center gap-space-md px-space-md py-2 rounded-xl text-red-700 hover:bg-red-50 transition-colors font-body-md text-body-md">
-        <span class="material-symbols-outlined text-[20px]">logout</span>
-        <span>Keluar Sesi</span>
+      <a
+        href="/logout"
+        title="Keluar Sesi"
+        aria-label="Keluar Sesi"
+        class="rail-center min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium motion-safe-transition border-l-4 border-transparent hover:bg-red-500/10 active:scale-[0.99]"
+        style="color: var(--danger-text);"
+      >
+        <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">logout</span>
+        <span class="rail-hide truncate">Keluar Sesi</span>
       </a>
     </nav>
   </div>
 
-  <div class="p-space-md m-space-md rounded-xl bg-slate-100 flex items-center justify-between shrink-0">
-    <div class="flex flex-col">
-      <span class="font-label-sm text-label-sm text-slate-500">Versi Aplikasi</span>
-      <span class="font-numeric-table text-numeric-table text-on-surface">v3.0.4 Enterprise</span>
-    </div>
-    <span class="material-symbols-outlined text-[#005338] text-[20px]">verified</span>
+  <!-- Tombol Ciutkan / Bentangkan Bilah Sisi (Desktop) -->
+  <div class="hidden lg:block p-2.5 border-t shrink-0" style="border-color: var(--border-subtle);">
+    <button
+      type="button"
+      id="rail-collapse-btn"
+      aria-expanded="true"
+      aria-controls="app-sidebar"
+      onclick="toggleDesktopRail()"
+      title="Ciutkan atau bentangkan bilah navigasi"
+      class="rail-center w-full min-h-[44px] px-3 py-2 rounded-lg border text-xs font-semibold flex items-center justify-between gap-2 hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] motion-safe-transition"
+      style="border-color: var(--border-subtle); color: var(--text-secondary);"
+    >
+      <span class="rail-hide">Ciutkan Navigasi</span>
+      <span id="rail-collapse-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">left_panel_close</span>
+    </button>
   </div>
 </aside>
 
 <script>
+  function syncRailButtonState() {
+    var collapsed = document.documentElement.classList.contains('rail-collapsed');
+    var btn = document.getElementById('rail-collapse-btn');
+    var icon = document.getElementById('rail-collapse-icon');
+    if (btn) {
+      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      btn.setAttribute('aria-label', collapsed ? 'Bentangkan bilah navigasi' : 'Ciutkan bilah navigasi');
+    }
+    if (icon) {
+      icon.textContent = collapsed ? 'left_panel_open' : 'left_panel_close';
+    }
+  }
+
+  function toggleDesktopRail() {
+    var html = document.documentElement;
+    html.classList.toggle('rail-collapsed');
+    var collapsed = html.classList.contains('rail-collapsed');
+    try {
+      localStorage.setItem('simnilai_rail_collapsed', collapsed ? '1' : '0');
+    } catch (e) {}
+    syncRailButtonState();
+  }
+
   function toggleMasterMenu() {
     var box = document.getElementById('master-menu-items');
+    var btn = document.getElementById('master-menu-toggle');
     var icon = document.getElementById('master-menu-chevron');
     if (!box) return;
     box.classList.toggle('hidden');
-    if (icon) {
-      icon.textContent = box.classList.contains('hidden') ? 'chevron_right' : 'expand_more';
+    var isOpen = !box.classList.contains('hidden');
+    if (btn) btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    if (icon) icon.textContent = isOpen ? 'expand_more' : 'chevron_right';
+  }
+
+  function openMobileDrawer() {
+    var sidebar = document.getElementById('app-sidebar');
+    var backdrop = document.getElementById('sidebar-backdrop');
+    var trigger = document.getElementById('mobile-menu-trigger');
+    var closeBtn = document.getElementById('mobile-drawer-close');
+    if (!sidebar || !backdrop) return;
+    sidebar.classList.remove('-translate-x-full');
+    backdrop.classList.remove('hidden');
+    if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    if (closeBtn) closeBtn.focus();
+  }
+
+  function closeMobileDrawer() {
+    var sidebar = document.getElementById('app-sidebar');
+    var backdrop = document.getElementById('sidebar-backdrop');
+    var trigger = document.getElementById('mobile-menu-trigger');
+    if (!sidebar || !backdrop) return;
+    sidebar.classList.add('-translate-x-full');
+    backdrop.classList.add('hidden');
+    if (trigger) {
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.focus();
     }
   }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      var backdrop = document.getElementById('sidebar-backdrop');
+      if (backdrop && !backdrop.classList.contains('hidden')) {
+        closeMobileDrawer();
+      }
+    }
+  });
+
+  syncRailButtonState();
 </script>

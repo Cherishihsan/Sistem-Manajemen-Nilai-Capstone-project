@@ -1,10 +1,25 @@
+<%
+  const rawTitle = typeof title !== 'undefined' ? String(title) : 'SIMNILAI v3.0 | SMAN 1 Nusantara';
+  const cleanTitle = rawTitle.replace(/\s*\u2014\s*/g, ' | ');
+%>
 <!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="shell-type" content="web_dashboard" />
-  <title><%= typeof title !== 'undefined' ? title : 'SIMNILAI v3.0 • SMAN 1 Nusantara' %></title>
+  <title><%= cleanTitle %></title>
+  <script>
+    (function () {
+      try {
+        var savedTheme = localStorage.getItem('simnilai_theme');
+        if (savedTheme === 'dark') document.documentElement.classList.add('dark');
+        if (localStorage.getItem('simnilai_rail_collapsed') === '1') {
+          document.documentElement.classList.add('rail-collapsed');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -20,12 +35,12 @@
             "on-secondary-fixed-variant": "#00504a",
             "on-primary-fixed": "#002114",
             "primary-fixed": "#abf2cd",
-            "on-surface": "#0b1c30",
+            "on-surface": "#0f172a",
             "on-secondary": "#ffffff",
             "on-tertiary": "#ffffff",
-            "surface": "#f8fafc",
+            "surface": "#f6f8f7",
             "surface-card": "#ffffff",
-            "surface-border": "#e2e8f0",
+            "surface-border": "#cbd5e1",
             "secondary-container": "#d1fae5",
             "surface-variant": "#e2e8f0",
             "surface-dim": "#cbd5e1",
@@ -53,8 +68,8 @@
             "on-secondary-fixed": "#002114",
             "surface-bright": "#f8f9ff",
             "on-tertiary-fixed": "#002114",
-            "background": "#f8fafc",
-            "on-background": "#0b1c30",
+            "background": "#f6f8f7",
+            "on-background": "#0f172a",
             "tertiary-container": "#005338",
             "surface-container-highest": "#cbd5e1",
             "error-container": "#ffdad6",
@@ -67,14 +82,14 @@
             "on-primary-fixed-variant": "#003a26",
             "text-primary": "#0f172a",
             "text-secondary": "#334155",
-            "text-muted": "#64748b",
+            "text-muted": "#475569",
             "status-success-bg": "#ecfdf5",
-            "status-success-text": "#065f46",
+            "status-success-text": "#005338",
             "status-info-bg": "#f0fdfa",
             "status-info-text": "#115e59",
-            "status-warning-bg": "#fffbeb",
+            "status-warning-bg": "#fef3c7",
             "status-warning-text": "#92400e",
-            "status-danger-bg": "#fef2f2",
+            "status-danger-bg": "#fee2e2",
             "status-danger-text": "#991b1b"
           },
           borderRadius: {
@@ -95,13 +110,14 @@
             "space-sm": "0.5rem"
           },
           fontFamily: {
-            sans: ["Plus Jakarta Sans", "Inter", "sans-serif"],
-            "body-sm": ["Plus Jakarta Sans", "Inter"],
-            "body-lg": ["Plus Jakarta Sans", "Inter"],
+            sans: ["Inter", "Plus Jakarta Sans", "sans-serif"],
+            display: ["Plus Jakarta Sans", "Inter", "sans-serif"],
+            "body-sm": ["Inter", "Plus Jakarta Sans"],
+            "body-lg": ["Inter", "Plus Jakarta Sans"],
             "numeric-table": ["Plus Jakarta Sans", "Inter"],
             "label-md": ["Plus Jakarta Sans", "Inter"],
             "headline-xl-mobile": ["Plus Jakarta Sans"],
-            "body-md": ["Plus Jakarta Sans", "Inter"],
+            "body-md": ["Inter", "Plus Jakarta Sans"],
             "numeric-score": ["Plus Jakarta Sans"],
             "headline-lg": ["Plus Jakarta Sans"],
             "label-sm": ["Plus Jakarta Sans", "Inter"],
@@ -113,14 +129,14 @@
             "body-sm": ["12px", { lineHeight: "18px", fontWeight: "400" }],
             "body-lg": ["16px", { lineHeight: "24px", fontWeight: "400" }],
             "numeric-table": ["13px", { lineHeight: "18px", fontWeight: "500" }],
-            "label-md": ["13px", { lineHeight: "18px", fontWeight: "500" }],
+            "label-md": ["13px", { lineHeight: "18px", fontWeight: "600" }],
             "headline-xl-mobile": ["24px", { lineHeight: "32px", fontWeight: "700" }],
             "body-md": ["14px", { lineHeight: "20px", fontWeight: "400" }],
             "numeric-score": ["15px", { lineHeight: "20px", fontWeight: "700" }],
             "headline-lg": ["24px", { lineHeight: "32px", fontWeight: "600" }],
-            "label-sm": ["11px", { lineHeight: "14px", fontWeight: "600" }],
+            "label-sm": ["11px", { lineHeight: "15px", fontWeight: "600" }],
             "headline-md": ["18px", { lineHeight: "26px", fontWeight: "600" }],
-            "headline-xl": ["30px", { lineHeight: "38px", fontWeight: "700" }],
+            "headline-xl": ["28px", { lineHeight: "36px", fontWeight: "700" }],
             "headline-lg-mobile": ["20px", { lineHeight: "28px", fontWeight: "600" }]
           }
         }
@@ -128,37 +144,192 @@
     };
   </script>
   <style>
+    :root {
+      --bg-canvas: #F6F8F7;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --text-primary: #0F172A;
+      --text-secondary: #334155;
+      --text-muted: #475569;
+      --brand-primary: #005338;
+      --brand-primary-hover: #003D29;
+      --brand-on-primary: #FFFFFF;
+      --brand-tint: #ECFDF5;
+      --brand-on-tint: #005338;
+      --border-subtle: #CBD5E1;
+      --border-strong: #64748B;
+      --warning-bg: #FEF3C7;
+      --warning-text: #92400E;
+      --warning-border: #B45309;
+      --danger-bg: #FEE2E2;
+      --danger-text: #991B1B;
+      --danger-border: #DC2626;
+      --focus-ring: #005338;
+      --sidebar-width: 16.5rem;
+    }
+
+    html.dark {
+      --bg-canvas: #0B1310;
+      --bg-surface: #111C18;
+      --bg-subtle: #182721;
+      --text-primary: #F1F5F9;
+      --text-secondary: #CBD5E1;
+      --text-muted: #94A3B8;
+      --brand-primary: #047857;
+      --brand-primary-hover: #065F46;
+      --brand-on-primary: #FFFFFF;
+      --brand-tint: #132E25;
+      --brand-on-tint: #6EE7B7;
+      --border-subtle: #243830;
+      --border-strong: #7C8F87;
+      --warning-bg: #451A03;
+      --warning-text: #FDE68A;
+      --warning-border: #D97706;
+      --danger-bg: #450A0A;
+      --danger-text: #FECACA;
+      --danger-border: #EF4444;
+      --focus-ring: #6EE7B7;
+    }
+
+    .app-header-offset {
+      left: 0;
+    }
+
+    @media (min-width: 1024px) {
+      html.rail-collapsed {
+        --sidebar-width: 4.75rem;
+      }
+      .app-shell-offset {
+        padding-left: var(--sidebar-width) !important;
+      }
+      .app-header-offset {
+        left: var(--sidebar-width) !important;
+      }
+      html.rail-collapsed .rail-hide {
+        display: none !important;
+      }
+      html.rail-collapsed .rail-center {
+        justify-content: center !important;
+        padding-left: 0.5rem !important;
+        padding-right: 0.5rem !important;
+      }
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+    }
+
+    /* R-39: Base interactive cursor affordances */
+    a[href],
+    button:not(:disabled),
+    summary,
+    select:not(:disabled),
+    label[for],
+    input[type="checkbox"]:not(:disabled),
+    input[type="radio"]:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    [role="tab"]:not([aria-disabled="true"]) {
+      cursor: pointer;
+    }
+
+    :disabled,
+    [aria-disabled="true"] {
+      cursor: not-allowed;
+    }
+
+    /* R-32: High-contrast keyboard focus indicator */
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .btn-brand-solid:focus-visible {
+      outline: 2px solid var(--text-primary);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 2px var(--bg-surface);
+    }
+
+    .skip-link {
+      position: fixed;
+      top: 0.5rem;
+      left: 0.5rem;
+      z-index: 100;
+      padding: 0.625rem 1rem;
+      border-radius: 0.5rem;
+      background-color: var(--brand-primary);
+      color: var(--brand-on-primary);
+      font-weight: 600;
+      font-size: 0.875rem;
+      transform: translateY(-150%);
+      transition: transform 0.15s ease;
+    }
+
+    .skip-link:focus {
+      transform: translateY(0);
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
     .material-symbols-outlined {
       font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
       display: inline-block;
       vertical-align: middle;
       line-height: 1;
     }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .motion-safe-transition {
+        transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, width 180ms ease, padding 180ms ease, transform 180ms ease;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
-<body class="bg-surface font-body-md text-on-surface antialiased min-h-screen">
+<body class="font-body-md antialiased min-h-screen flex flex-col">
+  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
+
   <%- include('../partials/sidebar') %>
-  <div class="pl-64">
+
+  <div class="app-shell-offset motion-safe-transition flex flex-col flex-1 min-h-screen min-w-0">
     <%- include('../partials/header') %>
-    <main class="w-full pt-16 bg-surface min-h-screen">
+
+    <main id="main-content" tabindex="-1" class="w-full pt-14 lg:pt-16 flex-1 focus:outline-none">
       <% if (typeof flash !== 'undefined' && flash.error) { %>
-        <div class="max-w-7xl mx-auto px-gutter-desktop pt-4">
-          <div class="p-3.5 rounded-xl bg-status-danger-bg border border-red-200 text-status-danger-text text-sm font-medium flex items-center gap-2">
-            <span class="material-symbols-outlined text-[18px]">error</span>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-4" role="alert">
+          <div class="p-3.5 rounded-lg border text-sm font-medium flex items-start gap-2.5" style="background-color: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text);">
+            <span class="material-symbols-outlined text-[18px] mt-0.5 shrink-0" aria-hidden="true">error</span>
             <span><%= flash.error %></span>
           </div>
         </div>
       <% } %>
       <% if (typeof flash !== 'undefined' && flash.success) { %>
-        <div class="max-w-7xl mx-auto px-gutter-desktop pt-4">
-          <div class="p-3.5 rounded-xl bg-status-success-bg border border-emerald-200 text-status-success-text text-sm font-medium flex items-center gap-2">
-            <span class="material-symbols-outlined text-[18px]">check_circle</span>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-4" role="status" aria-live="polite">
+          <div class="p-3.5 rounded-lg border text-sm font-medium flex items-start gap-2.5" style="background-color: var(--brand-tint); border-color: var(--brand-primary); color: var(--brand-on-tint);">
+            <span class="material-symbols-outlined text-[18px] mt-0.5 shrink-0" aria-hidden="true">check_circle</span>
             <span><%= flash.success %></span>
           </div>
         </div>
       <% } %>
       <%- body %>
     </main>
+
+    <footer class="border-t px-4 sm:px-6 py-4 text-xs" style="background-color: var(--bg-surface); border-color: var(--border-subtle); color: var(--text-muted);">
+      <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <span>SIMNILAI v3.0: Sistem Informasi Manajemen Nilai, Absensi, dan Dokumen Raport Sekolah</span>
+        <span class="font-medium" style="color: var(--text-secondary);">SMAN 1 Nusantara</span>
+      </div>
+    </footer>
   </div>
 </body>
 </html>

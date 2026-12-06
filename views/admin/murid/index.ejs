@@ -1,0 +1,70 @@
+<div class="card">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <h2>Kelola Data Murid</h2>
+    <a href="/admin/murid/create" class="btn btn-primary">+ Tambah Murid</a>
+  </div>
+
+  <form method="GET" action="" style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;">
+    <div class="form-group" style="flex: 1;">
+      <select name="filterKelas" class="form-control">
+        <option value="">Semua Kelas</option>
+        <% if (typeof kelasList !== 'undefined') { %>
+          <% kelasList.forEach(k => { %>
+            <option value="<%= k.id %>" <%= (typeof filterKelas !== 'undefined' && filterKelas == k.id) ? 'selected' : '' %>><%= k.nama_kelas %></option>
+          <% }) %>
+        <% } %>
+      </select>
+    </div>
+    <div class="form-group" style="flex: 2;">
+      <input type="text" name="search" class="form-control" placeholder="Cari NIS / Nama..." value="<%= typeof search !== 'undefined' ? search : '' %>">
+    </div>
+    <button type="submit" class="btn btn-secondary">Cari / Filter</button>
+  </form>
+
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>No</th>
+          <th>NIS</th>
+          <th>NISN</th>
+          <th>Nama</th>
+          <th>JK</th>
+          <th>Kelas</th>
+          <th>Wali</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (students && students.length > 0) { %>
+          <% students.forEach((m, i) => { %>
+          <tr>
+            <td><%= i + 1 %></td>
+            <td><%= m.nis %></td>
+            <td><%= m.nisn || '-' %></td>
+            <td><%= m.nama %></td>
+            <td><%= m.jenis_kelamin %></td>
+            <td><%= m.kelas ? m.kelas.nama_kelas : '-' %></td>
+            <td><%= m.wali ? m.wali.nama_wali : '-' %></td>
+            <td>
+              <a href="/admin/murid/<%= m.id %>/edit" class="btn btn-secondary" style="padding: 4px 8px;">Edit</a>
+              <form action="/admin/murid/<%= m.id %>/delete" method="POST" style="display:inline;" onsubmit="return confirm('Yakin ingin menghapus murid ini?');">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="btn btn-danger" style="padding: 4px 8px;">Hapus</button>
+              </form>
+            </td>
+          </tr>
+          <% }) %>
+        <% } else { %>
+          <tr><td colspan="8" style="text-align: center;">Tidak ada data.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+  
+  <%- include('../../partials/pagination', { baseUrl: '/admin/murid', currentPage: currentPage || 1, totalPages: totalPages || 1 }) %>
+</div>
+
+<% if (typeof flash !== 'undefined' && flash && flash.message) { %>
+<script>document.addEventListener('DOMContentLoaded', () => showToast('<%= flash.message %>', '<%= flash.type %>'));</script>
+<% } %>

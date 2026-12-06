@@ -400,8 +400,15 @@ router.get(
   portalController.exportNilaiExcel
 );
 
-// Notifikasi Email — Kirim Ulang (FR-16)
+// Notifikasi Email - Kirim Ulang (FR-16)
 router.get(
+  '/notifikasi/:id/kirim-ulang',
+  isAuthenticated,
+  isAdmin,
+  portalController.retryNotification
+);
+
+router.post(
   '/notifikasi/:id/kirim-ulang',
   isAuthenticated,
   isAdmin,

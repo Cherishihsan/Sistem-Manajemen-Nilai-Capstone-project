@@ -1,9 +1,12 @@
 const {
+  User,
   Siswa,
+  OrangTua,
   Kelas,
   Guru,
   MataPelajaran,
   Semester,
+  KomponenNilai,
   Absensi,
   Nilai,
   Rapor,
@@ -107,31 +110,162 @@ exports.getDashboard = async (req, res) => {
     const today = new Date().toISOString().split('T')[0];
 
     if (req.user.role === 'admin') {
-      const [totalSiswa, totalGuru, totalKelas, totalMapel, totalRapor, emailGagal] = await Promise.all([
+      const [
+        totalSiswa,
+        totalGuru,
+        totalKelas,
+        totalMapel,
+        totalOrtu,
+        totalSemester,
+        totalUsers,
+        totalPenugasan,
+        totalRapor,
+        emailGagal,
+        emailAntre,
+        emailTerkirim,
+        daftarKelas,
+        semuaKomponen,
+        daftarNotifikasi
+      ] = await Promise.all([
         Siswa.count({ where: { status: 'aktif' } }),
         Guru.count(),
         Kelas.count(),
         MataPelajaran.count(),
+        OrangTua.count(),
+        Semester.count(),
+        User.count(),
+        DetailKelas.count(semAktif ? { where: { id_semester: semAktif.id_semester } } : {}),
         semAktif ? Rapor.count({ where: { id_semester: semAktif.id_semester } }) : Rapor.count(),
-        NotifikasiEmail.count({ where: { status: 'gagal' } })
+        NotifikasiEmail.count({ where: { status: 'gagal' } }),
+        NotifikasiEmail.count({ where: { status: 'antre' } }),
+        NotifikasiEmail.count({ where: { status: 'terkirim' } }),
+        Kelas.findAll({
+          include: [
+            {
+              model: Guru,
+              as: 'waliKelas',
+              include: [{ model: User, as: 'user', attributes: ['nama'] }]
+            }
+          ],
+          order: [['tingkat', 'ASC'], ['nama', 'ASC']]
+        }),
+        KomponenNilai.findAll(semAktif ? { where: { id_semester: semAktif.id_semester } } : {}),
+        NotifikasiEmail.findAll({
+          include: [{ model: Siswa, as: 'siswa', attributes: ['nama', 'nis'] }],
+          order: [['dibuat_pada', 'DESC']],
+          limit: 12
+        })
       ]);
+
+      const kesiapanKelas = [];
+      let nilaiTerisiTotal = 0;
+      let nilaiTargetTotal = 0;
+
+      for (const k of daftarKelas) {
+        const [siswaKls, absensiHariIni, penugasanKls] = await Promise.all([
+          Siswa.findAll({
+            where: { id_kelas: k.id_kelas, status: 'aktif' },
+            attributes: ['id_siswa']
+          }),
+          Absensi.count({ where: { id_kelas: k.id_kelas, tanggal: today } }),
+          DetailKelas.findAll({
+            where: {
+              id_kelas: k.id_kelas,
+              ...(semAktif ? { id_semester: semAktif.id_semester } : {})
+            },
+            attributes: ['id_mata_pelajaran']
+          })
+        ]);
+
+        const studentIds = siswaKls.map((s) => s.id_siswa);
+        const mapelIds = [...new Set(penugasanKls.map((p) => Number(p.id_mata_pelajaran)))];
+        const komponenIds = semuaKomponen
+          .filter((km) => mapelIds.includes(Number(km.id_mata_pelajaran)))
+          .map((km) => km.id_komponen_nilai);
+
+        const raporKls = studentIds.length
+          ? await Rapor.count({
+              where: {
+                id_siswa: studentIds,
+                ...(semAktif ? { id_semester: semAktif.id_semester } : {})
+              }
+            })
+          : 0;
+
+        const targetSelNilai = studentIds.length * komponenIds.length;
+        const terisiSelNilai =
+          studentIds.length && komponenIds.length
+            ? await Nilai.count({
+                where: {
+                  id_siswa: studentIds,
+                  id_komponen_nilai: komponenIds
+                }
+              })
+            : 0;
+
+        nilaiTerisiTotal += terisiSelNilai;
+        nilaiTargetTotal += targetSelNilai;
+
+        const rawNama = String(k.nama || '');
+        const cleanNama = rawNama.includes('—')
+          ? rawNama.split('—')[0].trim()
+          : rawNama;
+        const tahunKelas = rawNama.includes('—')
+          ? rawNama.split('—')[1].trim()
+          : (semAktif ? semAktif.tahun_ajaran : '');
+
+        kesiapanKelas.push({
+          id_kelas: k.id_kelas,
+          nama_bersih: cleanNama,
+          tahun_ajaran: tahunKelas,
+          tingkat: k.tingkat,
+          nama_wali: k.waliKelas && k.waliKelas.user ? k.waliKelas.user.nama : null,
+          jumlah_siswa: studentIds.length,
+          absensi_tercatat: absensiHariIni,
+          jumlah_mapel: mapelIds.length,
+          nilai_terisi: terisiSelNilai,
+          nilai_target: targetSelNilai,
+          rapor_terunggah: raporKls,
+          rapor_belum: Math.max(0, studentIds.length - raporKls)
+        });
+      }
+
+      kesiapanKelas.sort((a, b) => {
+        if (b.rapor_belum !== a.rapor_belum) return b.rapor_belum - a.rapor_belum;
+        if (b.jumlah_siswa !== a.jumlah_siswa) return b.jumlah_siswa - a.jumlah_siswa;
+        return String(a.nama_bersih).localeCompare(String(b.nama_bersih), 'id');
+      });
 
       const payload = {
         role: 'admin',
+        tanggal_hari_ini: today,
         semester_aktif: semAktif,
         ringkasan: {
           total_siswa: totalSiswa,
           total_guru: totalGuru,
           total_kelas: totalKelas,
           total_mata_pelajaran: totalMapel,
+          total_orang_tua: totalOrtu,
+          total_semester: totalSemester,
+          total_users: totalUsers,
+          total_penugasan: totalPenugasan,
+          nilai_terisi_total: nilaiTerisiTotal,
+          nilai_target_total: nilaiTargetTotal,
           rapor_terunggah: totalRapor,
           rapor_belum_lengkap: Math.max(0, totalSiswa - totalRapor),
-          notifikasi_email_gagal: emailGagal
-        }
+          notifikasi_email_gagal: emailGagal,
+          notifikasi_email_antre: emailAntre,
+          notifikasi_email_terkirim: emailTerkirim
+        },
+        kesiapan_kelas: kesiapanKelas,
+        daftar_notifikasi: daftarNotifikasi
       };
 
       if (wantsJson(req)) return res.json({ sukses: true, data: payload });
-      return res.render('admin/dashboard', { title: 'Dashboard Admin — SIMNILAI', data: payload });
+      return res.render('admin/dashboard', {
+        title: 'Dashboard Administrator | SIMNILAI SMAN 1 Nusantara',
+        data: payload
+      });
     }
 
     if (req.user.role === 'guru') {
@@ -274,19 +408,39 @@ exports.exportNilaiExcel = async (req, res) => {
   }
 };
 
-// GET /notifikasi/:id/kirim-ulang (Admin) — Bagian 11.2 & FR-16
+// GET & POST /notifikasi/:id/kirim-ulang (Admin) - Bagian 11.2 & FR-16
 exports.retryNotification = async (req, res) => {
   try {
     const notif = await EmailService.processNotification(req.params.id);
     if (!notif) {
-      return res.status(404).json({ sukses: false, pesan: 'Data notifikasi email tidak ditemukan.' });
+      if (wantsJson(req)) {
+        return res.status(404).json({ sukses: false, pesan: 'Data notifikasi email tidak ditemukan.' });
+      }
+      req.session.flash = { error: 'Data notifikasi email tidak ditemukan.' };
+      return res.redirect('/dashboard#antrean-email');
     }
-    return res.json({
-      sukses: true,
-      pesan: `Proses kirim ulang selesai dengan status: ${notif.status}`,
-      data: notif
-    });
+
+    if (wantsJson(req)) {
+      return res.json({
+        sukses: true,
+        pesan: `Proses kirim ulang selesai dengan status: ${notif.status}`,
+        data: notif
+      });
+    }
+
+    if (notif.status === 'terkirim') {
+      req.session.flash = { success: `Email ke ${notif.penerima} berhasil dikirim ulang.` };
+    } else {
+      req.session.flash = {
+        error: `Pengiriman ulang ke ${notif.penerima} masih terkendala (${notif.pesan_error || notif.status}).`
+      };
+    }
+    return res.redirect('/dashboard#antrean-email');
   } catch (err) {
-    return res.status(500).json({ sukses: false, pesan: err.message });
+    if (wantsJson(req)) {
+      return res.status(500).json({ sukses: false, pesan: err.message });
+    }
+    req.session.flash = { error: `Gagal memproses kirim ulang: ${err.message}` };
+    return res.redirect('/dashboard#antrean-email');
   }
 };

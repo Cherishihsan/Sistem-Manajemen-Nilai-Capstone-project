@@ -1,0 +1,63 @@
+<div class="card" style="max-width: 600px; margin: 0 auto;">
+  <h2><%= murid ? 'Edit Murid' : 'Tambah Murid' %></h2>
+  
+  <form action="<%= murid ? `/admin/murid/${murid.id}/update` : '/admin/murid' %>" method="POST">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    
+    <div class="form-group">
+      <label class="form-label">NIS</label>
+      <input type="text" name="nis" class="form-control" value="<%= murid ? murid.nis : '' %>" required>
+    </div>
+    
+    <div class="form-group">
+      <label class="form-label">NISN (Opsional)</label>
+      <input type="text" name="nisn" class="form-control" value="<%= murid ? murid.nisn : '' %>">
+    </div>
+    
+    <div class="form-group">
+      <label class="form-label">Nama Lengkap</label>
+      <input type="text" name="nama" class="form-control" value="<%= murid ? murid.nama : '' %>" required>
+    </div>
+    
+    <div class="form-group">
+      <label class="form-label">Jenis Kelamin</label>
+      <div style="display: flex; gap: 15px;">
+        <label><input type="radio" name="jenis_kelamin" value="L" <%= (murid && murid.jenis_kelamin === 'L') ? 'checked' : '' %> required> Laki-laki</label>
+        <label><input type="radio" name="jenis_kelamin" value="P" <%= (murid && murid.jenis_kelamin === 'P') ? 'checked' : '' %> required> Perempuan</label>
+      </div>
+    </div>
+    
+    <div class="form-group">
+      <label class="form-label">Kelas</label>
+      <select name="kelas_id" class="form-control" required>
+        <option value="">Pilih Kelas</option>
+        <% if (typeof kelasList !== 'undefined') { %>
+          <% kelasList.forEach(k => { %>
+            <option value="<%= k.id %>" <%= (murid && murid.kelas_id == k.id) ? 'selected' : '' %>><%= k.nama_kelas %></option>
+          <% }) %>
+        <% } %>
+      </select>
+    </div>
+    
+    <div class="form-group">
+      <label class="form-label">Wali Murid</label>
+      <select name="wali_id" class="form-control">
+        <option value="">Tidak ada wali (Opsional)</option>
+        <% if (typeof waliList !== 'undefined') { %>
+          <% waliList.forEach(w => { %>
+            <option value="<%= w.id %>" <%= (murid && murid.wali_id == w.id) ? 'selected' : '' %>><%= w.nama_wali %> - <%= w.nomor_whatsapp %></option>
+          <% }) %>
+        <% } %>
+      </select>
+    </div>
+    
+    <div style="margin-top: 30px; display: flex; gap: 10px; justify-content: flex-end;">
+      <a href="/admin/murid" class="btn btn-secondary">Batal</a>
+      <button type="submit" class="btn btn-primary">Simpan</button>
+    </div>
+  </form>
+</div>
+
+<% if (typeof flash !== 'undefined' && flash && flash.message) { %>
+<script>document.addEventListener('DOMContentLoaded', () => showToast('<%= flash.message %>', '<%= flash.type %>'));</script>
+<% } %>

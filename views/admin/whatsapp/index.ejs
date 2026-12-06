@@ -1,0 +1,76 @@
+<div class="card">
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <h2>Riwayat WhatsApp Notifikasi</h2>
+    <form action="/admin/whatsapp/resend-all" method="POST" style="display:inline;" onsubmit="return confirm('Kirim ulang semua notifikasi yang gagal?');">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button type="submit" class="btn btn-primary">Kirim Ulang Semua Gagal</button>
+    </form>
+  </div>
+
+  <form method="GET" action="" style="display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap;">
+    <div class="form-group" style="flex: 1; max-width: 300px;">
+      <select name="status" class="form-control" onchange="this.form.submit()">
+        <option value="">Semua Status</option>
+        <option value="sent" <%= (typeof filterStatus !== 'undefined' && filterStatus === 'sent') ? 'selected' : '' %>>Terkirim</option>
+        <option value="failed" <%= (typeof filterStatus !== 'undefined' && filterStatus === 'failed') ? 'selected' : '' %>>Gagal</option>
+        <option value="pending" <%= (typeof filterStatus !== 'undefined' && filterStatus === 'pending') ? 'selected' : '' %>>Pending</option>
+      </select>
+    </div>
+  </form>
+
+  <div class="table-responsive">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>No</th>
+          <th>Tanggal</th>
+          <th>Murid</th>
+          <th>Kelas</th>
+          <th>No. WA</th>
+          <th>Pesan</th>
+          <th>Status</th>
+          <th>Error</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (notifications && notifications.length > 0) { %>
+          <% notifications.forEach((wa, i) => { %>
+          <tr>
+            <td><%= i + 1 %></td>
+            <td><%= wa.sent_at || wa.createdAt %></td>
+            <td><%= (wa.absensi && wa.absensi.murid) ? wa.absensi.murid.nama : '-' %></td>
+            <td><%= (wa.absensi && wa.absensi.kelas) ? wa.absensi.kelas.nama_kelas : '-' %></td>
+            <td><%= wa.nomor_whatsapp %></td>
+            <td><div style="max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="<%= wa.message %>"><%= wa.message %></div></td>
+            <td>
+              <span class="badge badge-<%= wa.status === 'sent' ? 'hadir' : (wa.status === 'failed' ? 'alpa' : (wa.status === 'pending' ? 'terlambat' : 'secondary')) %>">
+                <%= wa.status %>
+              </span>
+            </td>
+            <td><div style="color: red; font-size: 0.9em; max-width: 150px; overflow: hidden; text-overflow: ellipsis;" title="<%= wa.error_message %>"><%= wa.error_message || '-' %></div></td>
+            <td>
+              <% if (wa.status === 'failed') { %>
+                <form action="/admin/whatsapp/resend/<%= wa.id %>" method="POST" style="display:inline;">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button type="submit" class="btn btn-secondary" style="padding: 4px 8px;">Kirim Ulang</button>
+                </form>
+              <% } else { %>
+                -
+              <% } %>
+            </td>
+          </tr>
+          <% }) %>
+        <% } else { %>
+          <tr><td colspan="9" style="text-align: center;">Tidak ada data notifikasi.</td></tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+  
+  <%- include('../../partials/pagination', { baseUrl: '/admin/whatsapp', currentPage: currentPage || 1, totalPages: totalPages || 1 }) %>
+</div>
+
+<% if (typeof flash !== 'undefined' && flash && flash.message) { %>
+<script>document.addEventListener('DOMContentLoaded', () => showToast('<%= flash.message %>', '<%= flash.type %>'));</script>
+<% } %>

@@ -1,290 +1,776 @@
 <%
-  const r = (data && data.ringkasan) ? data.ringkasan : {
-    total_siswa: 10,
-    total_guru: 2,
-    total_kelas: 2,
-    total_mata_pelajaran: 3,
-    rapor_terunggah: 2,
-    rapor_belum_lengkap: 8,
+  const hasPayload = typeof data !== 'undefined' && data && data.ringkasan;
+  const r = hasPayload ? data.ringkasan : {
+    total_siswa: 0,
+    total_guru: 0,
+    total_kelas: 0,
+    total_mata_pelajaran: 0,
+    total_orang_tua: 0,
+    total_semester: 0,
+    total_users: 0,
+    total_penugasan: 0,
+    nilai_terisi_total: 0,
+    nilai_target_total: 0,
+    rapor_terunggah: 0,
+    rapor_belum_lengkap: 0,
     notifikasi_email_gagal: 0,
-    persentase_nilai: '78.2'
+    notifikasi_email_antre: 0,
+    notifikasi_email_terkirim: 0
   };
-  const semLabel = data && data.semester_aktif ? `${data.semester_aktif.semester} ${data.semester_aktif.tahun_ajaran}` : 'Ganjil 2026/2027';
-  const pctRapor = r.total_siswa > 0 ? ((r.rapor_terunggah / r.total_siswa) * 100).toFixed(1) : '0.0';
+
+  const semAktif = hasPayload && data.semester_aktif ? data.semester_aktif : null;
+  const semLabel = semAktif
+    ? (semAktif.semester + ' ' + semAktif.tahun_ajaran)
+    : 'Belum Ditetapkan';
+
+  const kesiapanKelas = hasPayload && Array.isArray(data.kesiapan_kelas) ? data.kesiapan_kelas : [];
+  const daftarNotifikasi = hasPayload && Array.isArray(data.daftar_notifikasi) ? data.daftar_notifikasi : [];
+  const csrfVal = typeof csrfToken !== 'undefined' ? csrfToken : '';
+
+  const pctRapor = r.total_siswa > 0 ? Math.round((r.rapor_terunggah / r.total_siswa) * 100) : 0;
+  const pctNilai = r.nilai_target_total > 0 ? Math.round((r.nilai_terisi_total / r.nilai_target_total) * 100) : null;
+  const totalNotifCount = r.notifikasi_email_gagal + r.notifikasi_email_antre + r.notifikasi_email_terkirim;
+
+  const rawDate = hasPayload && data.tanggal_hari_ini ? data.tanggal_hari_ini : null;
+  let tanggalLabel = 'Hari ini';
+  if (rawDate) {
+    const parsed = new Date(rawDate + 'T00:00:00');
+    if (!isNaN(parsed.getTime())) {
+      tanggalLabel = parsed.toLocaleDateString('id-ID', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      });
+    }
+  }
+
+  function padTwo(num) {
+    const n = Number(num || 0);
+    return n < 10 && n >= 0 ? '0' + n : String(n);
+  }
 %>
-<div class="flex flex-col w-full">
-  <div class="px-gutter-desktop py-space-xl max-w-7xl mx-auto w-full flex flex-col gap-space-xl">
-    <!-- Top Greeting & Header Bar -->
-    <div class="flex flex-col md:flex-row md:items-end justify-between gap-space-lg">
-      <div class="flex flex-col gap-space-xs">
-        <div class="flex items-center gap-space-xs">
-          <span class="font-label-sm text-label-sm uppercase tracking-wider text-primary font-bold">Ringkasan Operasional</span>
-          <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
-          <span class="font-label-sm text-label-sm text-text-muted">Tata Usaha</span>
-        </div>
-        <h1 class="font-headline-xl text-headline-xl text-text-primary tracking-tight">Dashboard Administrator &amp; Tata Usaha</h1>
-        <p class="font-body-md text-body-md text-text-muted">Monitoring Periode Penilaian Semester <%= semLabel %></p>
-      </div>
-      <div class="flex flex-wrap items-center gap-space-sm">
-        <a href="/admin/master?tab=guru" class="inline-flex items-center justify-center gap-space-xs px-4 py-2 rounded-xl bg-surface-card text-text-primary shadow-sm border border-slate-200 hover:bg-emerald-50 hover:text-[#005338] transition-colors font-label-md text-label-md">
-          <span class="material-symbols-outlined text-[18px]">badge</span>
-          <span>Data Guru</span>
-        </a>
-        <a href="/admin/master?tab=mapel" class="inline-flex items-center justify-center gap-space-xs px-4 py-2 rounded-xl bg-surface-card text-text-primary shadow-sm border border-slate-200 hover:bg-emerald-50 hover:text-[#005338] transition-colors font-label-md text-label-md">
-          <span class="material-symbols-outlined text-[18px]">menu_book</span>
-          <span>Data Mapel</span>
-        </a>
-        <a href="/admin/master?tab=semester" class="inline-flex items-center justify-center gap-space-xs px-4 py-2 rounded-xl bg-surface-card text-text-primary shadow-sm border border-slate-200 hover:bg-emerald-50 hover:text-[#005338] transition-colors font-label-md text-label-md">
-          <span class="material-symbols-outlined text-[18px]">calendar_month</span>
-          <span>Data Semester</span>
-        </a>
-        <a href="/laporan/absensi.xlsx" class="inline-flex items-center justify-center gap-space-xs px-space-lg py-2 rounded-xl bg-primary-container text-on-primary shadow-sm hover:bg-primary transition-colors font-label-md text-label-md">
-          <span class="material-symbols-outlined text-[18px]">file_download</span>
-          <span>Ekspor Data Sekolah</span>
-        </a>
-      </div>
-    </div>
 
-    <!-- Bar Tombol Pintasan Cepat Data Master Terpisah -->
-    <div class="bg-surface-card p-space-md rounded-xl shadow-sm border border-slate-100 flex flex-col gap-space-sm">
-      <div class="flex items-center justify-between">
-        <span class="font-label-sm text-label-sm uppercase tracking-wider text-text-muted font-bold">Pintasan Cepat Modul Data Master</span>
-        <span class="font-body-sm text-body-sm text-text-muted">Pilih modul data master yang ingin dikelola</span>
-      </div>
-      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-        <a href="/admin/master?tab=guru" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-surface-container-low hover:bg-[#005338] hover:text-white text-text-primary font-label-md text-label-md transition-colors">
-          <span class="material-symbols-outlined text-[18px]">badge</span>
-          <span>Data Guru</span>
-        </a>
-        <a href="/admin/master?tab=siswa" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-surface-container-low hover:bg-[#005338] hover:text-white text-text-primary font-label-md text-label-md transition-colors">
-          <span class="material-symbols-outlined text-[18px]">groups</span>
-          <span>Data Siswa</span>
-        </a>
-        <a href="/admin/master?tab=kelas" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-surface-container-low hover:bg-[#005338] hover:text-white text-text-primary font-label-md text-label-md transition-colors">
-          <span class="material-symbols-outlined text-[18px]">meeting_room</span>
-          <span>Data Kelas</span>
-        </a>
-        <a href="/admin/master?tab=mapel" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-surface-container-low hover:bg-[#005338] hover:text-white text-text-primary font-label-md text-label-md transition-colors">
-          <span class="material-symbols-outlined text-[18px]">menu_book</span>
-          <span>Data Mapel</span>
-        </a>
-        <a href="/admin/master?tab=semester" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-surface-container-low hover:bg-[#005338] hover:text-white text-text-primary font-label-md text-label-md transition-colors">
-          <span class="material-symbols-outlined text-[18px]">calendar_month</span>
-          <span>Data Semester</span>
-        </a>
-        <a href="/admin/master?tab=ortu" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-surface-container-low hover:bg-[#005338] hover:text-white text-text-primary font-label-md text-label-md transition-colors">
-          <span class="material-symbols-outlined text-[18px]">family_restroom</span>
-          <span>Data Ortu</span>
-        </a>
-        <a href="/admin/master?tab=penugasan" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-surface-container-low hover:bg-[#005338] hover:text-white text-text-primary font-label-md text-label-md transition-colors">
-          <span class="material-symbols-outlined text-[18px]">assignment_ind</span>
-          <span>Penugasan</span>
-        </a>
-        <a href="/admin/master?tab=users" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-surface-container-low hover:bg-[#005338] hover:text-white text-text-primary font-label-md text-label-md transition-colors">
-          <span class="material-symbols-outlined text-[18px]">manage_accounts</span>
-          <span>Data Akun</span>
-        </a>
-      </div>
-    </div>
+<div class="w-full max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6 sm:space-y-8">
+  <!-- Indikator Status Muat (R-27: Loading State yang Terbaca Screen Reader) -->
+  <div
+    id="dashboard-loading-banner"
+    role="status"
+    aria-live="polite"
+    class="hidden rounded-lg border px-4 py-3 text-sm font-medium items-center gap-2.5"
+    style="background-color: var(--brand-tint); border-color: var(--brand-primary); color: var(--brand-on-tint);"
+  >
+    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hourglass_top</span>
+    <span id="dashboard-loading-text">Memuat pembaruan data semester dari server...</span>
+  </div>
 
-    <!-- 3 Core Metrics (High-Impact Minimalist Cards) -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-space-lg">
-      <!-- Metric 1: Total Siswa -->
-      <div class="bg-surface-card p-space-xl rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
-        <div class="flex items-center justify-between">
-          <span class="font-label-md text-label-md text-text-muted">Total Siswa Aktif</span>
-          <div class="w-8 h-8 rounded-lg bg-surface flex items-center justify-center text-primary">
-            <span class="material-symbols-outlined text-[20px]">groups</span>
-          </div>
+  <% if (!hasPayload) { %>
+    <!-- R-27: Error State bila data gagal dimuat -->
+    <section
+      aria-labelledby="dashboard-error-heading"
+      class="rounded-xl border p-5 sm:p-6 space-y-3"
+      style="background-color: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text);"
+    >
+      <div class="flex items-start gap-3">
+        <span class="material-symbols-outlined text-[22px] mt-0.5 shrink-0" aria-hidden="true">error</span>
+        <div class="space-y-1">
+          <h1 id="dashboard-error-heading" class="font-display font-bold text-lg">Ringkasan dashboard belum dapat dimuat</h1>
+          <p class="text-sm">Koneksi ke basis data belum mengembalikan ringkasan semester. Periksa layanan PostgreSQL lalu muat ulang halaman ini.</p>
         </div>
-        <div class="mt-space-lg">
-          <div class="font-headline-xl text-headline-xl text-primary font-bold tracking-tight"><%= r.total_siswa %></div>
-          <div class="flex items-center gap-space-xs mt-space-xs">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-status-success-bg text-status-success-text font-label-sm text-label-sm font-semibold"><%= r.total_kelas %> Rombongan Belajar</span>
-            <span class="font-body-sm text-body-sm text-text-muted"><%= r.total_guru %> Guru Aktif</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Metric 2: Keterisian Nilai -->
-      <div class="bg-surface-card p-space-xl rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
-        <div class="flex items-center justify-between">
-          <span class="font-label-md text-label-md text-text-muted">Keterisian Ledger Nilai</span>
-          <div class="w-8 h-8 rounded-lg bg-surface flex items-center justify-center text-primary">
-            <span class="material-symbols-outlined text-[20px]">fact_check</span>
-          </div>
-        </div>
-        <div class="mt-space-lg">
-          <div class="font-headline-xl text-headline-xl text-primary font-bold tracking-tight">78.2%</div>
-          <div class="flex items-center gap-space-xs mt-space-xs">
-            <span class="material-symbols-outlined text-primary text-[16px]">trending_up</span>
-            <span class="font-body-sm text-body-sm text-text-muted"><%= r.total_mata_pelajaran %> Mata Pelajaran Aktif</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Metric 3: Raport PDF Terunggah -->
-      <div class="bg-surface-card p-space-xl rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
-        <div class="flex items-center justify-between">
-          <span class="font-label-md text-label-md text-text-muted">Raport PDF Terunggah</span>
-          <div class="w-8 h-8 rounded-lg bg-surface flex items-center justify-center text-primary">
-            <span class="material-symbols-outlined text-[20px]">verified</span>
-          </div>
-        </div>
-        <div class="mt-space-lg">
-          <div class="flex items-baseline gap-space-xs">
-            <span class="font-headline-xl text-headline-xl text-primary font-bold tracking-tight"><%= r.rapor_terunggah %></span>
-            <span class="font-headline-md text-headline-md text-text-muted">/ <%= r.total_siswa %></span>
-          </div>
-          <div class="flex items-center gap-space-xs mt-space-xs">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-status-success-bg text-status-success-text font-label-sm text-label-sm font-semibold"><%= pctRapor %>% Dokumen Tersedia</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Progress Per Jenjang (Minimal Clean Stack) -->
-    <div class="bg-surface-card p-space-xl rounded-xl shadow-sm border border-slate-100 flex flex-col gap-space-lg">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-xs">
-        <div>
-          <h2 class="font-headline-md text-headline-md text-text-primary tracking-tight">Progres Keterisian &amp; Rekap per Jenjang</h2>
-          <p class="font-body-sm text-body-sm text-text-muted">Monitoring penginputan nilai dan unggahan dokumen raport PDF oleh wali kelas dan guru mata pelajaran</p>
-        </div>
-        <div class="inline-flex items-center gap-space-md text-body-sm font-body-sm text-text-muted">
-          <div class="flex items-center gap-space-xs">
-            <span class="w-2.5 h-2.5 rounded-full bg-primary-container"></span>
-            <span>Tercapai</span>
-          </div>
-          <div class="flex items-center gap-space-xs">
-            <span class="w-2.5 h-2.5 rounded-full bg-surface-container"></span>
-            <span>Tertunda</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-space-lg mt-space-xs">
-        <div class="flex flex-col gap-space-xs">
-          <div class="flex items-center justify-between font-label-md text-label-md">
-            <div class="flex items-center gap-space-sm">
-              <span class="text-text-primary font-semibold">Tingkat Kelas X</span>
-              <span class="font-body-sm text-body-sm text-text-muted">(<%= r.total_kelas %> Rombel • <%= r.total_siswa %> Siswa)</span>
-            </div>
-            <div class="flex items-center gap-space-md">
-              <span class="px-2 py-0.5 rounded bg-status-success-bg text-status-success-text font-label-sm text-label-sm font-semibold">Aman</span>
-              <span class="font-numeric-table text-numeric-table font-bold text-text-primary">92%</span>
-            </div>
-          </div>
-          <div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
-            <div class="h-full bg-primary-container rounded-full" style="width: 92%"></div>
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-space-xs">
-          <div class="flex items-center justify-between font-label-md text-label-md">
-            <div class="flex items-center gap-space-sm">
-              <span class="text-text-primary font-semibold">Tingkat Kelas XI</span>
-              <span class="font-body-sm text-body-sm text-text-muted">(Monitoring Semester Aktif)</span>
-            </div>
-            <div class="flex items-center gap-space-md">
-              <span class="px-2 py-0.5 rounded bg-status-warning-bg text-status-warning-text font-label-sm text-label-sm font-semibold">Perlu Perhatian</span>
-              <span class="font-numeric-table text-numeric-table font-bold text-text-primary">76%</span>
-            </div>
-          </div>
-          <div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
-            <div class="h-full bg-primary-container rounded-full" style="width: 76%"></div>
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-space-xs">
-          <div class="flex items-center justify-between font-label-md text-label-md">
-            <div class="flex items-center gap-space-sm">
-              <span class="text-text-primary font-semibold">Tingkat Kelas XII</span>
-              <span class="font-body-sm text-body-sm text-text-muted">(Persiapan Kelulusan)</span>
-            </div>
-            <div class="flex items-center gap-space-md">
-              <span class="px-2 py-0.5 rounded bg-status-danger-bg text-status-danger-text font-label-sm text-label-sm font-semibold">Tenggat H-3</span>
-              <span class="font-numeric-table text-numeric-table font-bold text-text-primary">68%</span>
-            </div>
-          </div>
-          <div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
-            <div class="h-full bg-primary-container rounded-full" style="width: 68%"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Priority Action Panels -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-space-lg">
-      <div class="bg-surface-card p-space-xl rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
-        <div class="flex flex-col gap-space-sm">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-space-sm">
-              <div class="w-8 h-8 rounded-lg bg-status-warning-bg text-status-warning-text flex items-center justify-center">
-                <span class="material-symbols-outlined text-[18px]">forward_to_inbox</span>
-              </div>
-              <span class="font-headline-md text-headline-md text-text-primary">Notifikasi Email Orang Tua</span>
-            </div>
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full <%= r.notifikasi_email_gagal > 0 ? 'bg-status-danger-bg text-status-danger-text' : 'bg-status-success-bg text-status-success-text' %> font-label-sm text-label-sm font-semibold">
-              <%= r.notifikasi_email_gagal %> Terkendala
-            </span>
-          </div>
-          <p class="font-body-md text-body-md text-text-secondary mt-space-xs">
-            Notifikasi email otomatis dikirimkan kepada orang tua/wali saat siswa tercatat Tidak Hadir atau dokumen raport PDF baru diunggah.
-          </p>
-        </div>
-        <div class="mt-space-lg flex items-center justify-between pt-space-md">
-          <span class="font-body-sm text-body-sm text-text-muted">Status Antrean: Terpantau</span>
-          <a href="/rapor/monitoring" class="inline-flex items-center gap-space-xs px-space-lg py-2.5 rounded-xl bg-primary-container text-on-primary hover:bg-primary transition-colors font-label-md text-label-md">
-            <span class="material-symbols-outlined text-[18px]">analytics</span>
-            <span>Monitoring Raport</span>
-          </a>
-        </div>
-      </div>
-
-      <div class="bg-surface-card p-space-xl rounded-xl shadow-sm border border-slate-100 flex flex-col justify-between">
-        <div class="flex flex-col gap-space-sm">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-space-sm">
-              <div class="w-8 h-8 rounded-lg bg-status-success-bg text-status-success-text flex items-center justify-center">
-                <span class="material-symbols-outlined text-[18px]">sync_saved_locally</span>
-              </div>
-              <span class="font-headline-md text-headline-md text-text-primary">Basis Data Master (13 Tabel)</span>
-            </div>
-            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-success-bg text-status-success-text font-label-sm text-label-sm font-semibold">
-              <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
-              Terhubung
-            </span>
-          </div>
-          <p class="font-body-md text-body-md text-text-secondary mt-space-xs">
-            Kelola langsung Data Guru, Data Mapel, Data Semester, Data Siswa, dan Penugasan melalui tombol terpisah di bawah ini.
-          </p>
-        </div>
-        <div class="mt-space-lg flex flex-wrap items-center gap-2 pt-space-md">
-          <a href="/admin/master?tab=guru" class="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-surface-container-low text-text-primary hover:bg-[#005338] hover:text-white transition-colors font-label-md text-label-md">
-            <span class="material-symbols-outlined text-[16px]">badge</span>
-            <span>Data Guru</span>
-          </a>
-          <a href="/admin/master?tab=mapel" class="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-surface-container-low text-text-primary hover:bg-[#005338] hover:text-white transition-colors font-label-md text-label-md">
-            <span class="material-symbols-outlined text-[16px]">menu_book</span>
-            <span>Data Mapel</span>
-          </a>
-          <a href="/admin/master?tab=semester" class="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-surface-container-low text-text-primary hover:bg-[#005338] hover:text-white transition-colors font-label-md text-label-md">
-            <span class="material-symbols-outlined text-[16px]">calendar_month</span>
-            <span>Data Semester</span>
-          </a>
-        </div>
-      </div>
-    </div>
-
-    <!-- Quiet Institutional Micro Footer -->
-    <div class="flex flex-col sm:flex-row items-center justify-between text-body-sm font-body-sm text-text-muted py-space-sm border-t border-slate-200">
-      <div class="flex items-center gap-space-xs">
-        <span class="material-symbols-outlined text-[16px] text-primary">verified_user</span>
-        <span>Sistem Informasi Manajemen Nilai, Absensi, dan Dokumen Raport Sekolah (SIMNILAI v3.0)</span>
       </div>
       <div>
-        <span>Pusat Kendali Administrasi Akademik • SMAN 1 Nusantara</span>
+        <a
+          href="/dashboard"
+          onclick="triggerDashboardLoading('Memuat ulang ringkasan dashboard...')"
+          class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-lg border font-semibold text-xs hover:opacity-90 active:scale-[0.99]"
+          style="background-color: var(--bg-surface); border-color: var(--danger-border); color: var(--danger-text);"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+          <span>Muat Ulang Halaman</span>
+        </a>
+      </div>
+    </section>
+  <% } else { %>
+    <!-- Header Operasional: Judul Langsung Tanpa Eyebrow Pill Dekoratif (R-09 & R-31) -->
+    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b" style="border-color: var(--border-subtle);">
+      <div class="space-y-1.5 max-w-3xl">
+        <h1
+          class="font-display font-bold tracking-tight"
+          style="font-size: clamp(1.375rem, 1.15rem + 0.9vw, 1.875rem); line-height: 1.25; color: var(--text-primary);"
+        >
+          Kesiapan Akademik Semester <%= semLabel %>
+        </h1>
+        <p class="text-sm leading-relaxed" style="color: var(--text-secondary);">
+          Pantau kelengkapan berkas PDF raport tiap rombongan belajar, keterisian komponen nilai guru mata pelajaran, serta kendala pengiriman email pemberitahuan orang tua per <%= tanggalLabel %>.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <a
+          href="/dashboard"
+          onclick="triggerDashboardLoading('Menyegarkan data kesiapan semester...')"
+          class="min-h-[44px] px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] motion-safe-transition"
+          style="background-color: var(--bg-surface); border-color: var(--border-strong); color: var(--text-primary);"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+          <span>Segarkan Data</span>
+        </a>
+        <a
+          href="/laporan"
+          class="min-h-[44px] px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] motion-safe-transition"
+          style="background-color: var(--bg-surface); border-color: var(--border-strong); color: var(--text-primary);"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">table_view</span>
+          <span>Ekspor Laporan (.xlsx)</span>
+        </a>
+        <a
+          href="/rapor/monitoring"
+          class="btn-brand-solid min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-95 active:scale-[0.99] motion-safe-transition"
+          style="background-color: var(--brand-primary); color: var(--brand-on-primary);"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fact_check</span>
+          <span>
+            <%= r.rapor_belum_lengkap > 0 ? ('Periksa ' + r.rapor_belum_lengkap + ' Raport Belum Diunggah') : 'Buka Monitoring Raport' %>
+          </span>
+        </a>
       </div>
     </div>
-  </div>
+
+    <!-- Seksi 1: Pita Ringkasan Leger Akademik (1 -> 2 -> 4 Kolom Responsif, Tanpa Angka Fiktif) -->
+    <section aria-labelledby="ringkasan-leger-heading">
+      <h2 id="ringkasan-leger-heading" class="sr-only">Ringkasan Angka Semester</h2>
+      <div
+        class="rounded-xl border overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x"
+        style="background-color: var(--bg-surface); border-color: var(--border-subtle);"
+      >
+        <!-- Metrik 1: Dokumen Raport PDF -->
+        <div class="p-4 sm:p-5 flex flex-col justify-between gap-2" style="border-color: var(--border-subtle);">
+          <span class="text-xs font-semibold" style="color: var(--text-muted);">Arsip PDF Raport Semester</span>
+          <div class="flex items-baseline gap-2 tabular-nums">
+            <span class="font-display font-bold text-2xl" style="color: var(--text-primary);"><%= padTwo(r.rapor_terunggah) %></span>
+            <span class="text-sm font-medium" style="color: var(--text-muted);">/ <%= padTwo(r.total_siswa) %> siswa (<%= pctRapor %>%)</span>
+          </div>
+          <p class="text-xs" style="color: <%= r.rapor_belum_lengkap > 0 ? 'var(--warning-text)' : 'var(--brand-on-tint)' %>;">
+            <%= r.rapor_belum_lengkap > 0
+              ? (r.rapor_belum_lengkap + ' siswa aktif belum memiliki berkas PDF')
+              : (r.total_siswa > 0 ? 'Seluruh siswa aktif memiliki berkas PDF' : 'Belum ada siswa aktif terdaftar') %>
+          </p>
+        </div>
+
+        <!-- Metrik 2: Sel Komponen Nilai Terisi (Dihitung langsung dari tabel nilai & komponen_nilai) -->
+        <div class="p-4 sm:p-5 flex flex-col justify-between gap-2 sm:border-b lg:border-b-0" style="border-color: var(--border-subtle);">
+          <span class="text-xs font-semibold" style="color: var(--text-muted);">Keterisian Komponen Nilai</span>
+          <div class="flex items-baseline gap-2 tabular-nums">
+            <% if (pctNilai !== null) { %>
+              <span class="font-display font-bold text-2xl" style="color: var(--text-primary);"><%= pctNilai %>%</span>
+              <span class="text-sm font-medium" style="color: var(--text-muted);">(<%= r.nilai_terisi_total %> / <%= r.nilai_target_total %> sel)</span>
+            <% } else { %>
+              <span class="font-display font-bold text-xl" style="color: var(--text-muted);">Belum ada target</span>
+            <% } %>
+          </div>
+          <p class="text-xs" style="color: var(--text-secondary);">
+            Dari <%= r.total_penugasan %> penugasan guru pada <%= r.total_mata_pelajaran %> mata pelajaran
+          </p>
+        </div>
+
+        <!-- Metrik 3: Populasi Akademik Aktif -->
+        <div class="p-4 sm:p-5 flex flex-col justify-between gap-2" style="border-color: var(--border-subtle);">
+          <span class="text-xs font-semibold" style="color: var(--text-muted);">Cakupan Rombongan Belajar</span>
+          <div class="flex items-baseline gap-2 tabular-nums">
+            <span class="font-display font-bold text-2xl" style="color: var(--text-primary);"><%= r.total_kelas %> Kelas</span>
+            <span class="text-sm font-medium" style="color: var(--text-muted);">(<%= r.total_siswa %> siswa aktif)</span>
+          </div>
+          <p class="text-xs" style="color: var(--text-secondary);">
+            Didampingi <%= r.total_guru %> guru pengajar dan <%= r.total_orang_tua %> data orang tua
+          </p>
+        </div>
+
+        <!-- Metrik 4: Status Pengiriman Email -->
+        <div class="p-4 sm:p-5 flex flex-col justify-between gap-2" style="border-color: var(--border-subtle);">
+          <span class="text-xs font-semibold" style="color: var(--text-muted);">Notifikasi Email Orang Tua</span>
+          <div class="flex items-baseline gap-2 tabular-nums">
+            <span
+              class="font-display font-bold text-2xl"
+              style="color: <%= r.notifikasi_email_gagal > 0 ? 'var(--danger-text)' : 'var(--text-primary)' %>;"
+            >
+              <%= r.notifikasi_email_gagal %> Gagal
+            </span>
+            <span class="text-sm font-medium" style="color: var(--text-muted);">dari <%= totalNotifCount %> catatan</span>
+          </div>
+          <p class="text-xs tabular-nums" style="color: var(--text-secondary);">
+            <%= r.notifikasi_email_terkirim %> terkirim, <%= r.notifikasi_email_antre %> menunggu antrean
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Seksi 2 (Focal Point Utama): Leger Kesiapan Rombongan Belajar -->
+    <section
+      aria-labelledby="kesiapan-kelas-heading"
+      class="rounded-xl border overflow-hidden"
+      style="background-color: var(--bg-surface); border-color: var(--border-subtle);"
+    >
+      <div class="p-4 sm:p-5 border-b flex flex-col md:flex-row md:items-center justify-between gap-3" style="border-color: var(--border-subtle);">
+        <div class="space-y-0.5">
+          <h2 id="kesiapan-kelas-heading" class="font-display font-bold text-base sm:text-lg" style="color: var(--text-primary);">
+            Kesiapan Rombongan Belajar
+          </h2>
+          <p class="text-xs sm:text-sm" style="color: var(--text-secondary);">
+            Periksa kelas mana yang belum menyelesaikan unggahan PDF raport, entri nilai komponen, atau absensi hari ini.
+          </p>
+        </div>
+
+        <% if (kesiapanKelas.length > 0) { %>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              id="btn-filter-kelas-belum"
+              aria-pressed="false"
+              onclick="toggleIncompleteClasses(this)"
+              class="min-h-[44px] px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-2 hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] motion-safe-transition"
+              style="border-color: var(--border-strong); color: var(--text-primary);"
+            >
+              <span id="icon-filter-kelas" class="material-symbols-outlined text-[18px]" aria-hidden="true">filter_alt</span>
+              <span>Hanya Kelas Kurang PDF Raport</span>
+            </button>
+          </div>
+        <% } %>
+      </div>
+
+      <% if (kesiapanKelas.length === 0) { %>
+        <!-- R-27: Empty State Kesiapan Kelas -->
+        <div class="p-6 sm:p-8 text-center space-y-3">
+          <h3 class="font-display font-semibold text-base" style="color: var(--text-primary);">Belum ada rombongan belajar terdaftar</h3>
+          <p class="text-sm max-w-md mx-auto" style="color: var(--text-secondary);">
+            Tabel kesiapan kelas akan terisi setelah Anda menambahkan data kelas dan menugaskan wali kelas pada menu Data Master.
+          </p>
+          <div>
+            <a
+              href="/admin/master?tab=kelas"
+              class="btn-brand-solid min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold"
+              style="background-color: var(--brand-primary); color: var(--brand-on-primary);"
+            >
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span>Tambah Kelas di Data Master</span>
+            </a>
+          </div>
+        </div>
+      <% } else { %>
+        <!-- Pesan saat Filter Menyembunyikan Semua Baris (R-27) -->
+        <div id="empty-filtered-kelas" class="hidden p-6 sm:p-8 text-center space-y-3">
+          <h3 class="font-display font-semibold text-base" style="color: var(--text-primary);">Seluruh kelas berpenghuni telah mengunggah 100% PDF raport</h3>
+          <p class="text-sm max-w-md mx-auto" style="color: var(--text-secondary);">
+            Tidak ada siswa aktif yang belum memiliki dokumen raport PDF pada semester ini.
+          </p>
+          <button
+            type="button"
+            onclick="resetIncompleteClassesFilter()"
+            class="min-h-[44px] px-4 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5"
+            style="border-color: var(--border-strong); color: var(--text-primary);"
+          >
+            <span>Tampilkan Semua Kelas</span>
+          </button>
+        </div>
+
+        <!-- Tampilan Tabel Desktop & Tablet (md:block) -->
+        <div id="kelas-table-wrapper" class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b text-[11px] font-bold uppercase tracking-wider" style="background-color: var(--bg-subtle); border-color: var(--border-subtle); color: var(--text-muted);">
+                <th scope="col" class="py-3 px-4">Rombongan Belajar &amp; Wali Kelas</th>
+                <th scope="col" class="py-3 px-4">Dokumen Raport PDF</th>
+                <th scope="col" class="py-3 px-4">Keterisian Nilai Mapel</th>
+                <th scope="col" class="py-3 px-4">Absensi Hari Ini</th>
+                <th scope="col" class="py-3 px-4 text-right whitespace-nowrap">Tindak Lanjut</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y text-sm" style="border-color: var(--border-subtle);">
+              <% kesiapanKelas.forEach(function (k) {
+                const klsPctRapor = k.jumlah_siswa > 0 ? Math.round((k.rapor_terunggah / k.jumlah_siswa) * 100) : 0;
+                const raporLengkap = k.jumlah_siswa > 0 && k.rapor_belum === 0;
+                const hasMissingRapor = k.rapor_belum > 0;
+                const klsPctNilai = k.nilai_target > 0 ? Math.round((k.nilai_terisi / k.nilai_target) * 100) : null;
+                const absensiLengkap = k.jumlah_siswa > 0 && k.absensi_tercatat >= k.jumlah_siswa;
+              %>
+                <tr
+                  data-kelas-row
+                  data-missing-rapor="<%= hasMissingRapor ? '1' : '0' %>"
+                  class="hover:bg-black/[0.02] dark:hover:bg-white/[0.02] motion-safe-transition"
+                  style="border-color: var(--border-subtle);"
+                >
+                  <td class="py-3.5 px-4 align-middle">
+                    <div class="font-display font-bold text-sm" style="color: var(--text-primary);">
+                      Kelas <%= k.nama_bersih %>
+                      <span class="font-normal text-xs" style="color: var(--text-muted);">(Tingkat <%= k.tingkat %>)</span>
+                    </div>
+                    <div class="text-xs mt-0.5" style="color: var(--text-secondary);">
+                      Wali Kelas: <span class="font-medium"><%= k.nama_wali || 'Belum ditetapkan' %></span> • <span class="tabular-nums"><%= k.jumlah_siswa %> siswa</span>
+                    </div>
+                  </td>
+
+                  <td class="py-3.5 px-4 align-middle min-w-[210px]">
+                    <div class="flex items-center justify-between gap-2 text-xs font-semibold tabular-nums mb-1.5">
+                      <% if (k.jumlah_siswa === 0) { %>
+                        <span style="color: var(--text-muted);">00 / 00 PDF</span>
+                        <span style="color: var(--text-muted);">Tanpa siswa</span>
+                      <% } else { %>
+                        <span style="color: var(--text-primary);"><%= padTwo(k.rapor_terunggah) %> / <%= padTwo(k.jumlah_siswa) %> PDF (<%= klsPctRapor %>%)</span>
+                        <% if (raporLengkap) { %>
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border whitespace-nowrap" style="background-color: var(--brand-tint); border-color: var(--brand-primary); color: var(--brand-on-tint);">
+                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+                            <span>Lengkap</span>
+                          </span>
+                        <% } else { %>
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border whitespace-nowrap" style="background-color: var(--warning-bg); border-color: var(--warning-border); color: var(--warning-text);">
+                            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">pending_actions</span>
+                            <span>Kurang <%= k.rapor_belum %></span>
+                          </span>
+                        <% } %>
+                      <% } %>
+                    </div>
+                    <div
+                      class="w-full h-2 rounded-full border overflow-hidden"
+                      style="background-color: var(--bg-subtle); border-color: var(--border-strong);"
+                      role="progressbar"
+                      aria-label="Kelengkapan PDF raport kelas <%= k.nama_bersih %>"
+                      aria-valuenow="<%= klsPctRapor %>"
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                    >
+                      <div class="h-full" style="width: <%= klsPctRapor %>%; background-color: var(--brand-primary);"></div>
+                    </div>
+                  </td>
+
+                  <td class="py-3.5 px-4 align-middle tabular-nums">
+                    <% if (klsPctNilai !== null) { %>
+                      <div class="text-xs font-semibold" style="color: var(--text-primary);">
+                        <%= klsPctNilai %>% terisi (<%= k.nilai_terisi %> / <%= k.nilai_target %> sel)
+                      </div>
+                      <div class="text-xs mt-0.5" style="color: var(--text-muted);">
+                        <%= k.jumlah_mapel %> mata pelajaran ditugaskan
+                      </div>
+                    <% } else { %>
+                      <span class="text-xs" style="color: var(--text-muted);">Belum ada penugasan mapel</span>
+                    <% } %>
+                  </td>
+
+                  <td class="py-3.5 px-4 align-middle tabular-nums whitespace-nowrap">
+                    <% if (k.jumlah_siswa === 0) { %>
+                      <span class="text-xs" style="color: var(--text-muted);">Tidak ada siswa</span>
+                    <% } else if (absensiLengkap) { %>
+                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs font-semibold" style="background-color: var(--brand-tint); border-color: var(--brand-primary); color: var(--brand-on-tint);">
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">how_to_reg</span>
+                        <span>Tercatat <%= k.absensi_tercatat %>/<%= k.jumlah_siswa %></span>
+                      </span>
+                    <% } else if (k.absensi_tercatat > 0) { %>
+                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs font-semibold" style="background-color: var(--warning-bg); border-color: var(--warning-border); color: var(--warning-text);">
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">schedule</span>
+                        <span>Sebagian (<%= k.absensi_tercatat %>/<%= k.jumlah_siswa %>)</span>
+                      </span>
+                    <% } else { %>
+                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs font-semibold" style="background-color: var(--warning-bg); border-color: var(--warning-border); color: var(--warning-text);">
+                        <span class="material-symbols-outlined text-[15px]" aria-hidden="true">schedule</span>
+                        <span>Belum diisi (0/<%= k.jumlah_siswa %>)</span>
+                      </span>
+                    <% } %>
+                  </td>
+
+                  <td class="py-3.5 px-4 align-middle text-right whitespace-nowrap">
+                    <div class="inline-flex items-center justify-end gap-2">
+                      <a
+                        href="/absensi?kelas=<%= k.id_kelas %>"
+                        class="min-h-[44px] px-3 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] motion-safe-transition"
+                        style="border-color: var(--border-strong); color: var(--text-primary);"
+                      >
+                        <span>Cek Absensi</span>
+                      </a>
+                      <a
+                        href="/rapor/monitoring?kelas=<%= k.id_kelas %>"
+                        class="min-h-[44px] px-3 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:opacity-90 active:scale-[0.99] motion-safe-transition"
+                        style="background-color: var(--brand-tint); border-color: var(--brand-primary); color: var(--brand-on-tint);"
+                      >
+                        <span>Pantau Raport</span>
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Tampilan Kartu Tumpuk pada Ponsel (md:hidden, Tanpa Geser Horizontal R-03) -->
+        <div id="kelas-mobile-stack" class="md:hidden divide-y" style="border-color: var(--border-subtle);">
+          <% kesiapanKelas.forEach(function (k) {
+            const klsPctRapor = k.jumlah_siswa > 0 ? Math.round((k.rapor_terunggah / k.jumlah_siswa) * 100) : 0;
+            const raporLengkap = k.jumlah_siswa > 0 && k.rapor_belum === 0;
+            const hasMissingRapor = k.rapor_belum > 0;
+            const klsPctNilai = k.nilai_target > 0 ? Math.round((k.nilai_terisi / k.nilai_target) * 100) : null;
+          %>
+            <div
+              data-kelas-card
+              data-missing-rapor="<%= hasMissingRapor ? '1' : '0' %>"
+              class="p-4 space-y-3"
+              style="border-color: var(--border-subtle);"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-display font-bold text-base" style="color: var(--text-primary);">Kelas <%= k.nama_bersih %></div>
+                  <div class="text-xs mt-0.5" style="color: var(--text-secondary);">
+                    Wali: <%= k.nama_wali || 'Belum ditetapkan' %> • <%= k.jumlah_siswa %> siswa
+                  </div>
+                </div>
+                <% if (k.jumlah_siswa === 0) { %>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-semibold shrink-0" style="border-color: var(--border-subtle); color: var(--text-muted);">
+                    Tanpa siswa
+                  </span>
+                <% } else if (raporLengkap) { %>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-xs font-semibold shrink-0" style="background-color: var(--brand-tint); border-color: var(--brand-primary); color: var(--brand-on-tint);">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+                    <span>Lengkap</span>
+                  </span>
+                <% } else { %>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-xs font-semibold shrink-0" style="background-color: var(--warning-bg); border-color: var(--warning-border); color: var(--warning-text);">
+                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">pending_actions</span>
+                    <span>Kurang <%= k.rapor_belum %> PDF</span>
+                  </span>
+                <% } %>
+              </div>
+
+              <div class="space-y-1.5 text-xs tabular-nums">
+                <div class="flex justify-between font-semibold">
+                  <span style="color: var(--text-secondary);">Raport PDF</span>
+                  <span style="color: var(--text-primary);"><%= k.jumlah_siswa > 0 ? (padTwo(k.rapor_terunggah) + ' / ' + padTwo(k.jumlah_siswa) + ' (' + klsPctRapor + '%)') : '00 / 00 PDF' %></span>
+                </div>
+                <div class="w-full h-2 rounded-full border overflow-hidden" style="background-color: var(--bg-subtle); border-color: var(--border-strong);">
+                  <div class="h-full" style="width: <%= klsPctRapor %>%; background-color: var(--brand-primary);"></div>
+                </div>
+                <div class="flex justify-between pt-1" style="color: var(--text-secondary);">
+                  <span>Nilai Komponen: <strong style="color: var(--text-primary);"><%= klsPctNilai !== null ? (klsPctNilai + '%') : 'Belum ditugaskan' %></strong></span>
+                  <span>Absensi: <strong style="color: var(--text-primary);"><%= k.absensi_tercatat %>/<%= k.jumlah_siswa %></strong></span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <a
+                  href="/absensi?kelas=<%= k.id_kelas %>"
+                  class="min-h-[44px] px-3 py-2 rounded-lg border text-xs font-semibold inline-flex items-center justify-center"
+                  style="border-color: var(--border-strong); color: var(--text-primary);"
+                >
+                  Cek Absensi
+                </a>
+                <a
+                  href="/rapor/monitoring?kelas=<%= k.id_kelas %>"
+                  class="min-h-[44px] px-3 py-2 rounded-lg border text-xs font-semibold inline-flex items-center justify-center"
+                  style="background-color: var(--brand-tint); border-color: var(--brand-primary); color: var(--brand-on-tint);"
+                >
+                  Pantau Raport
+                </a>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      <% } %>
+    </section>
+
+    <!-- Seksi 3: Pembagian Operasional 2 Kolom Asimetris (7:5 pada Desktop, RHYTHM 2) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Kolom Kiri (7/12): Antrean & Riwayat Notifikasi Email Orang Tua (FR-16 & AC-10) -->
+      <section
+        id="antrean-email"
+        aria-labelledby="antrean-email-heading"
+        class="lg:col-span-7 rounded-xl border overflow-hidden"
+        style="background-color: var(--bg-surface); border-color: var(--border-subtle);"
+      >
+        <div class="p-4 sm:p-5 border-b space-y-3" style="border-color: var(--border-subtle);">
+          <div class="space-y-0.5">
+            <h2 id="antrean-email-heading" class="font-display font-bold text-base sm:text-lg" style="color: var(--text-primary);">
+              Antrean Notifikasi Email Orang Tua
+            </h2>
+            <p class="text-xs sm:text-sm" style="color: var(--text-secondary);">
+              Kegagalan pengiriman email tercatat tanpa membatalkan penyimpanan absensi atau raport. Gunakan tombol Kirim Ulang untuk memproses kembali.
+            </p>
+          </div>
+
+          <!-- Tab Filter Status yang Dapat Dioperasikan Keyboard (role="tablist", R-32 & R-03) -->
+          <div
+            role="tablist"
+            aria-label="Filter status notifikasi email"
+            class="flex flex-wrap gap-1.5"
+          >
+            <%
+              const notifTabs = [
+                { key: 'semua', label: 'Semua', count: daftarNotifikasi.length },
+                { key: 'gagal', label: 'Gagal', count: daftarNotifikasi.filter(function(n){ return n.status === 'gagal'; }).length },
+                { key: 'antre', label: 'Antre', count: daftarNotifikasi.filter(function(n){ return n.status === 'antre'; }).length },
+                { key: 'terkirim', label: 'Terkirim', count: daftarNotifikasi.filter(function(n){ return n.status === 'terkirim'; }).length }
+              ];
+              notifTabs.forEach(function (tb, idx) {
+                const isFirst = idx === 0;
+            %>
+              <button
+                type="button"
+                role="tab"
+                id="notif-tab-<%= tb.key %>"
+                data-notif-tab="<%= tb.key %>"
+                aria-selected="<%= isFirst ? 'true' : 'false' %>"
+                aria-controls="notif-tabpanel"
+                tabindex="<%= isFirst ? '0' : '-1' %>"
+                onclick="selectNotifTab('<%= tb.key %>')"
+                onkeydown="handleNotifTabKeydown(event, <%= idx %>)"
+                class="min-h-[44px] px-3 py-1.5 rounded-lg border text-xs font-semibold tabular-nums inline-flex items-center gap-1.5 motion-safe-transition"
+                style="<%= isFirst ? 'background-color: var(--brand-primary); border-color: var(--brand-primary); color: var(--brand-on-primary);' : 'background-color: transparent; border-color: var(--border-strong); color: var(--text-secondary);' %>"
+              >
+                <span><%= tb.label %></span>
+                <span>(<%= tb.count %>)</span>
+              </button>
+            <% }) %>
+          </div>
+        </div>
+
+        <div id="notif-tabpanel" role="tabpanel" aria-labelledby="notif-tab-semua">
+          <% if (daftarNotifikasi.length === 0) { %>
+            <!-- R-27: Empty State Antrean Email -->
+            <div class="p-6 sm:p-8 text-center space-y-2">
+              <h3 class="font-display font-semibold text-sm sm:text-base" style="color: var(--text-primary);">Belum ada catatan notifikasi email</h3>
+              <p class="text-xs sm:text-sm max-w-md mx-auto" style="color: var(--text-secondary);">
+                Sistem mencatat antrean secara otomatis saat siswa ditandai Tidak Hadir pada absensi harian atau saat Wali Kelas mengunggah PDF raport.
+              </p>
+            </div>
+          <% } else { %>
+            <div id="notif-empty-filter" class="hidden p-6 text-center space-y-2">
+              <h3 class="font-display font-semibold text-sm" style="color: var(--text-primary);">Tidak ada email pada status ini</h3>
+              <p class="text-xs" style="color: var(--text-secondary);">Pilih tab Semua untuk melihat catatan pengiriman lainnya.</p>
+            </div>
+
+            <ul id="notif-list" class="divide-y" style="border-color: var(--border-subtle);">
+              <% daftarNotifikasi.forEach(function (n) {
+                const isGagal = n.status === 'gagal';
+                const isAntre = n.status === 'antre';
+                const namaSiswa = n.siswa ? n.siswa.nama : ('Siswa #' + n.id_siswa);
+                const waktuDibuat = n.dibuat_pada ? new Date(n.dibuat_pada).toLocaleString('id-ID') : '-';
+              %>
+                <li
+                  data-notif-item
+                  data-notif-status="<%= n.status %>"
+                  class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  style="border-color: var(--border-subtle);"
+                >
+                  <div class="space-y-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <% if (isGagal) { %>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-xs font-semibold" style="background-color: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text);">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">error</span>
+                          <span>Gagal (Percobaan <%= n.percobaan %>)</span>
+                        </span>
+                      <% } else if (isAntre) { %>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-xs font-semibold" style="background-color: var(--warning-bg); border-color: var(--warning-border); color: var(--warning-text);">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
+                          <span>Menunggu Antrean</span>
+                        </span>
+                      <% } else { %>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-xs font-semibold" style="background-color: var(--brand-tint); border-color: var(--brand-primary); color: var(--brand-on-tint);">
+                          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+                          <span>Terkirim</span>
+                        </span>
+                      <% } %>
+
+                      <span class="text-xs font-semibold uppercase tracking-wide" style="color: var(--text-muted);">
+                        <%= n.tipe === 'rapor' ? 'Raport PDF' : 'Absensi' %>
+                      </span>
+                      <span class="text-xs tabular-nums" style="color: var(--text-muted);"><%= waktuDibuat %></span>
+                    </div>
+
+                    <div class="text-sm font-semibold truncate" style="color: var(--text-primary);">
+                      <%= namaSiswa %> <span class="font-normal text-xs" style="color: var(--text-secondary);">ke <%= n.penerima %></span>
+                    </div>
+
+                    <% if (n.pesan_error) { %>
+                      <p class="text-xs break-words" style="color: var(--danger-text);">
+                        Kendala: <%= n.pesan_error %>
+                      </p>
+                    <% } %>
+                  </div>
+
+                  <% if (isGagal || isAntre) { %>
+                    <form
+                      action="/notifikasi/<%= n.id_notifikasi_email %>/kirim-ulang"
+                      method="POST"
+                      onsubmit="handleRetrySubmit(this)"
+                      class="shrink-0"
+                    >
+                      <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+                      <button
+                        type="submit"
+                        class="min-h-[44px] px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] motion-safe-transition"
+                        style="border-color: var(--border-strong); color: var(--text-primary);"
+                      >
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">send</span>
+                        <span data-btn-text>Kirim Ulang</span>
+                      </button>
+                    </form>
+                  <% } %>
+                </li>
+              <% }) %>
+            </ul>
+          <% } %>
+        </div>
+      </section>
+
+      <!-- Kolom Kanan (5/12): Direktori Basis Data Master dengan Jumlah Baris Riil -->
+      <section
+        aria-labelledby="direktori-master-heading"
+        class="lg:col-span-5 rounded-xl border overflow-hidden"
+        style="background-color: var(--bg-surface); border-color: var(--border-subtle);"
+      >
+        <div class="p-4 sm:p-5 border-b space-y-0.5" style="border-color: var(--border-subtle);">
+          <h2 id="direktori-master-heading" class="font-display font-bold text-base sm:text-lg" style="color: var(--text-primary);">
+            Direktori Data Master Sekolah
+          </h2>
+          <p class="text-xs sm:text-sm" style="color: var(--text-secondary);">
+            Jumlah rekaman aktif di PostgreSQL pada 8 modul administrasi utama.
+          </p>
+        </div>
+
+        <div class="divide-y" style="border-color: var(--border-subtle);">
+          <%
+            const masterSummaryRows = [
+              { tab: 'siswa', icon: 'groups', label: 'Data Siswa Aktif', count: r.total_siswa, unit: 'siswa' },
+              { tab: 'guru', icon: 'badge', label: 'Data Guru Pengajar', count: r.total_guru, unit: 'guru' },
+              { tab: 'kelas', icon: 'meeting_room', label: 'Rombongan Kelas & Wali', count: r.total_kelas, unit: 'kelas' },
+              { tab: 'mapel', icon: 'menu_book', label: 'Mata Pelajaran & Bobot', count: r.total_mata_pelajaran, unit: 'mapel' },
+              { tab: 'penugasan', icon: 'assignment_ind', label: 'Penugasan Guru Mapel', count: r.total_penugasan, unit: 'penugasan' },
+              { tab: 'ortu', icon: 'family_restroom', label: 'Data Orang Tua / Wali', count: r.total_orang_tua, unit: 'orang tua' },
+              { tab: 'semester', icon: 'calendar_month', label: 'Periode Semester', count: r.total_semester, unit: 'periode' },
+              { tab: 'users', icon: 'manage_accounts', label: 'Akun Pengguna Sistem', count: r.total_users, unit: 'akun' }
+            ];
+            masterSummaryRows.forEach(function (item) {
+          %>
+            <a
+              href="/admin/master?tab=<%= item.tab %>"
+              class="min-h-[48px] px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] active:scale-[0.995] motion-safe-transition"
+              style="border-color: var(--border-subtle);"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="material-symbols-outlined text-[19px] shrink-0" style="color: var(--brand-on-tint);" aria-hidden="true"><%= item.icon %></span>
+                <span class="text-sm font-medium truncate" style="color: var(--text-primary);"><%= item.label %></span>
+              </div>
+              <span class="text-xs font-semibold tabular-nums px-2.5 py-1 rounded-md border shrink-0" style="background-color: var(--bg-subtle); border-color: var(--border-subtle); color: var(--text-secondary);">
+                <%= item.count %> <%= item.unit %>
+              </span>
+            </a>
+          <% }) %>
+        </div>
+      </section>
+    </div>
+  <% } %>
 </div>
+
+<script>
+  function triggerDashboardLoading(msg) {
+    var banner = document.getElementById('dashboard-loading-banner');
+    var textEl = document.getElementById('dashboard-loading-text');
+    if (textEl && msg) textEl.textContent = msg;
+    if (banner) {
+      banner.classList.remove('hidden');
+      banner.classList.add('flex');
+    }
+  }
+
+  function handleRetrySubmit(form) {
+    var btn = form.querySelector('button[type="submit"]');
+    var label = form.querySelector('[data-btn-text]');
+    if (btn) btn.disabled = true;
+    if (label) label.textContent = 'Mengirim...';
+    triggerDashboardLoading('Sedang mengirim ulang notifikasi email ke orang tua...');
+  }
+
+  function toggleIncompleteClasses(btn) {
+    var pressed = btn.getAttribute('aria-pressed') === 'true';
+    var nextState = !pressed;
+    btn.setAttribute('aria-pressed', nextState ? 'true' : 'false');
+    btn.style.backgroundColor = nextState ? 'var(--brand-primary)' : 'transparent';
+    btn.style.borderColor = nextState ? 'var(--brand-primary)' : 'var(--border-strong)';
+    btn.style.color = nextState ? 'var(--brand-on-primary)' : 'var(--text-primary)';
+
+    var rows = document.querySelectorAll('[data-kelas-row]');
+    var cards = document.querySelectorAll('[data-kelas-card]');
+    var visibleCount = 0;
+
+    rows.forEach(function (row) {
+      var hide = nextState && row.getAttribute('data-missing-rapor') !== '1';
+      row.classList.toggle('hidden', hide);
+      row.style.display = hide ? 'none' : '';
+      if (!hide) visibleCount++;
+    });
+
+    cards.forEach(function (card) {
+      var hide = nextState && card.getAttribute('data-missing-rapor') !== '1';
+      card.classList.toggle('hidden', hide);
+      card.style.display = hide ? 'none' : '';
+    });
+
+    var emptyMsg = document.getElementById('empty-filtered-kelas');
+    var tableWrap = document.getElementById('kelas-table-wrapper');
+    var mobileStack = document.getElementById('kelas-mobile-stack');
+    if (emptyMsg) emptyMsg.classList.toggle('hidden', visibleCount > 0);
+    if (tableWrap) tableWrap.classList.toggle('md:block', visibleCount > 0);
+    if (mobileStack) mobileStack.classList.toggle('hidden', visibleCount === 0);
+  }
+
+  function resetIncompleteClassesFilter() {
+    var btn = document.getElementById('btn-filter-kelas-belum');
+    if (btn && btn.getAttribute('aria-pressed') === 'true') {
+      toggleIncompleteClasses(btn);
+    }
+  }
+
+  function selectNotifTab(key) {
+    var tabs = document.querySelectorAll('[data-notif-tab]');
+    var panel = document.getElementById('notif-tabpanel');
+    tabs.forEach(function (tab) {
+      var active = tab.getAttribute('data-notif-tab') === key;
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.setAttribute('tabindex', active ? '0' : '-1');
+      tab.style.backgroundColor = active ? 'var(--brand-primary)' : 'transparent';
+      tab.style.borderColor = active ? 'var(--brand-primary)' : 'var(--border-strong)';
+      tab.style.color = active ? 'var(--brand-on-primary)' : 'var(--text-secondary)';
+      if (active && panel) {
+        panel.setAttribute('aria-labelledby', tab.id);
+      }
+    });
+
+    var items = document.querySelectorAll('[data-notif-item]');
+    var visibleItems = 0;
+    items.forEach(function (li) {
+      var status = li.getAttribute('data-notif-status');
+      var show = key === 'semua' || status === key;
+      li.classList.toggle('hidden', !show);
+      if (show) visibleItems++;
+    });
+
+    var emptyFilter = document.getElementById('notif-empty-filter');
+    var listEl = document.getElementById('notif-list');
+    if (emptyFilter && listEl) {
+      emptyFilter.classList.toggle('hidden', visibleItems > 0);
+      listEl.classList.toggle('hidden', visibleItems === 0);
+    }
+  }
+
+  function handleNotifTabKeydown(event, idx) {
+    var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-notif-tab]'));
+    if (!tabs.length) return;
+    var nextIdx = null;
+    if (event.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+    else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    else if (event.key === 'Home') nextIdx = 0;
+    else if (event.key === 'End') nextIdx = tabs.length - 1;
+
+    if (nextIdx !== null) {
+      event.preventDefault();
+      var targetTab = tabs[nextIdx];
+      targetTab.focus();
+      selectNotifTab(targetTab.getAttribute('data-notif-tab'));
+    }
+  }
+</script>

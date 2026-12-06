@@ -1,0 +1,48 @@
+<div class="card" style="max-width: 600px; margin: 0 auto;">
+  <h2><%= wali ? 'Edit Wali Murid' : 'Tambah Wali Murid' %></h2>
+  
+  <form action="<%= wali ? `/admin/wali/${wali.id}/update` : '/admin/wali' %>" method="POST">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    
+    <div class="form-group">
+      <label class="form-label">Nama Wali</label>
+      <input type="text" name="nama_wali" class="form-control" value="<%= wali ? wali.nama_wali : '' %>" required>
+    </div>
+    
+    <div class="form-group">
+      <label class="form-label">Hubungan</label>
+      <select name="hubungan" class="form-control" required>
+        <option value="">Pilih Hubungan</option>
+        <option value="Ayah" <%= (wali && wali.hubungan === 'Ayah') ? 'selected' : '' %>>Ayah</option>
+        <option value="Ibu" <%= (wali && wali.hubungan === 'Ibu') ? 'selected' : '' %>>Ibu</option>
+        <option value="Wali" <%= (wali && wali.hubungan === 'Wali') ? 'selected' : '' %>>Wali</option>
+        <option value="Lainnya" <%= (wali && wali.hubungan === 'Lainnya') ? 'selected' : '' %>>Lainnya</option>
+      </select>
+    </div>
+    
+    <div class="form-group">
+      <label class="form-label">No. WhatsApp</label>
+      <input type="text" name="nomor_whatsapp" class="form-control" placeholder="Contoh: 6281234567890" value="<%= wali ? wali.nomor_whatsapp : '' %>" required>
+      <small style="color: var(--text-secondary);">Gunakan format kode negara (62)</small>
+    </div>
+    
+    <div class="form-group">
+      <label class="form-label">Email (Opsional)</label>
+      <input type="email" name="email" class="form-control" value="<%= wali ? wali.email : '' %>">
+    </div>
+    
+    <div class="form-group">
+      <label class="form-label">Alamat</label>
+      <textarea name="alamat" class="form-control" rows="3"><%= wali ? wali.alamat : '' %></textarea>
+    </div>
+    
+    <div style="margin-top: 30px; display: flex; gap: 10px; justify-content: flex-end;">
+      <a href="/admin/wali" class="btn btn-secondary">Batal</a>
+      <button type="submit" class="btn btn-primary">Simpan</button>
+    </div>
+  </form>
+</div>
+
+<% if (typeof flash !== 'undefined' && flash && flash.message) { %>
+<script>document.addEventListener('DOMContentLoaded', () => showToast('<%= flash.message %>', '<%= flash.type %>'));</script>
+<% } %>
