@@ -73,17 +73,19 @@
           const isAbsensi = pathNow.startsWith('/absensi');
           const isRapor = pathNow === '/rapor';
           const isMonitoring = pathNow.startsWith('/rapor/monitoring');
+          const labelMenuNilai = (user && user.role === 'admin') ? 'Pantau Nilai' : 'Input Nilai';
+          const iconMenuNilai = (user && user.role === 'admin') ? 'grading' : 'edit_note';
         %>
         <a
           href="/nilai"
           <%- navItemAttrs(isNilai) %>
-          title="Input Nilai"
-          aria-label="Input Nilai"
+          title="<%= labelMenuNilai %>"
+          aria-label="<%= labelMenuNilai %>"
           class="rail-center min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium motion-safe-transition border-l-4 <%= isNilai ? 'font-semibold' : 'border-transparent hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99]' %>"
           style="<%= isNilai ? 'background-color: var(--brand-tint); color: var(--brand-on-tint); border-left-color: var(--brand-on-tint);' : 'color: var(--text-secondary);' %>"
         >
-          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">edit_note</span>
-          <span class="rail-hide truncate">Input Nilai</span>
+          <span class="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true"><%= iconMenuNilai %></span>
+          <span class="rail-hide truncate"><%= labelMenuNilai %></span>
         </a>
 
         <a

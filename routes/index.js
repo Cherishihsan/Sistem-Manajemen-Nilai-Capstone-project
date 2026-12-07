@@ -211,7 +211,7 @@ router.post('/semester', isAuthenticated, isAdmin, masterController.createSemest
 router.put('/semester/:id', isAuthenticated, isAdmin, masterController.updateSemester);
 router.delete('/semester/:id', isAuthenticated, isAdmin, masterController.deleteSemester);
 
-// CRUD /komponen-nilai (Admin, Guru)
+// CRUD /komponen-nilai (Guru boleh lihat; hanya Admin yang mengatur bobot)
 router.get(
   '/komponen-nilai',
   isAuthenticated,
@@ -222,21 +222,21 @@ router.get(
 router.post(
   '/komponen-nilai',
   isAuthenticated,
-  requireRole('admin', 'guru'),
+  isAdmin,
   masterController.saveKomponenNilai
 );
 
 router.put(
   '/komponen-nilai/:id',
   isAuthenticated,
-  requireRole('admin', 'guru'),
+  isAdmin,
   masterController.saveKomponenNilai
 );
 
 router.delete(
   '/komponen-nilai/:id',
   isAuthenticated,
-  requireRole('admin', 'guru'),
+  isAdmin,
   masterController.deleteKomponenNilai
 );
 

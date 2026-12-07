@@ -42,6 +42,40 @@ class GradeService {
 
     const result = [];
     await sequelize.transaction(async (t) => {
+      const existingAll = await KomponenNilai.findAll({
+        where: {
+          id_mata_pelajaran: Number(id_mata_pelajaran),
+          id_semester: Number(id_semester)
+        },
+        transaction: t
+      });
+      const submittedIds = new Set(
+        components
+          .map((c) => (c.id_komponen_nilai ? Number(c.id_komponen_nilai) : null))
+          .filter(Boolean)
+      );
+      const removedIds = existingAll
+        .map((k) => Number(k.id_komponen_nilai))
+        .filter((id) => !submittedIds.has(id));
+
+      if (removedIds.length > 0) {
+        const usedNilaiCount = await Nilai.count({
+          where: { id_komponen_nilai: removedIds },
+          transaction: t
+        });
+        if (usedNilaiCount > 0) {
+          const err = new Error(
+            `Komponen yang dihapus sudah memiliki ${usedNilaiCount} data nilai siswa. Kosongkan nilai pada komponen tersebut terlebih dahulu.`
+          );
+          err.status = 400;
+          throw err;
+        }
+        await KomponenNilai.destroy({
+          where: { id_komponen_nilai: removedIds },
+          transaction: t
+        });
+      }
+
       for (const comp of components) {
         if (comp.id_komponen_nilai) {
           const existing = await KomponenNilai.findByPk(comp.id_komponen_nilai, { transaction: t });
@@ -98,7 +132,7 @@ class GradeService {
   }
 
   /**
-   * Validasi nilai tunggal 0–100 (AC-04)
+   * Validasi nilai tunggal 0-100 (AC-04)
    */
   static validateScore(rawScore, label = '') {
     if (
@@ -112,7 +146,7 @@ class GradeService {
       throw err;
     }
 
-    const strVal = String(rawScore).trim();
+    const strVal = String(rawScore).trim().replace(',', '.');
     if (!/^-?\d+(\.\d+)?$/.test(strVal)) {
       const err = new Error(
         `Input nilai "${rawScore}" ditolak: Nilai harus berupa angka murni (bukan teks)${label ? ` (${label})` : ''}.`
@@ -137,7 +171,7 @@ class GradeService {
    * FR-07, AC-04, AC-05:
    * Menyimpan/memperbarui (upsert) nilai siswa per komponen penilaian oleh Guru Mapel yang berwenang.
    */
-  static async saveGrades({ id_guru, id_kelas, id_mata_pelajaran, id_semester, entries }) {
+  static async saveGrades({ id_guru, id_kelas, id_mata_pelajaran, id_semester, entries, clearedEntries = [] }) {
     if (!id_guru || !id_kelas || !id_mata_pelajaran || !id_semester || !Array.isArray(entries)) {
       const err = new Error('Parameter guru, kelas, mata pelajaran, semester, dan daftar nilai wajib lengkap.');
       err.status = 400;
@@ -152,20 +186,61 @@ class GradeService {
       id_semester
     });
 
+    // Pastikan seluruh id_siswa milik kelas ini & seluruh id_komponen_nilai milik mapel + semester ini
+    const [validSiswa, validKomponen] = await Promise.all([
+      Siswa.findAll({
+        where: { id_kelas: Number(id_kelas) },
+        attributes: ['id_siswa', 'nama']
+      }),
+      KomponenNilai.findAll({
+        where: {
+          id_mata_pelajaran: Number(id_mata_pelajaran),
+          id_semester: Number(id_semester)
+        },
+        attributes: ['id_komponen_nilai', 'nama']
+      })
+    ]);
+
+    const siswaMap = new Map(validSiswa.map((s) => [Number(s.id_siswa), s.nama]));
+    const komponenMap = new Map(validKomponen.map((k) => [Number(k.id_komponen_nilai), k.nama]));
+
     // AC-04: Validasi seluruh input nilai terlebih dahulu (0-100, tolak teks & >100)
     const validatedEntries = entries.map((item) => {
-      const skor = GradeService.validateScore(
-        item.nilai,
-        `Siswa #${item.id_siswa}, Komponen #${item.id_komponen_nilai}`
-      );
+      const idSiswa = Number(item.id_siswa);
+      const idKomp = Number(item.id_komponen_nilai);
+
+      if (!siswaMap.has(idSiswa)) {
+        const err = new Error(`Siswa #${item.id_siswa} tidak terdaftar pada kelas yang dipilih.`);
+        err.status = 400;
+        throw err;
+      }
+      if (!komponenMap.has(idKomp)) {
+        const err = new Error(`Komponen nilai #${item.id_komponen_nilai} tidak sesuai dengan mata pelajaran dan semester ini.`);
+        err.status = 400;
+        throw err;
+      }
+
+      const labelInfo = `${siswaMap.get(idSiswa)} - ${komponenMap.get(idKomp)}`;
+      const skor = GradeService.validateScore(item.nilai, labelInfo);
       return {
-        id_siswa: Number(item.id_siswa),
-        id_komponen_nilai: Number(item.id_komponen_nilai),
+        id_siswa: idSiswa,
+        id_komponen_nilai: idKomp,
         nilai: skor
       };
     });
 
+    const validCleared = Array.isArray(clearedEntries)
+      ? clearedEntries
+          .map((item) => ({
+            id_siswa: Number(item.id_siswa),
+            id_komponen_nilai: Number(item.id_komponen_nilai)
+          }))
+          .filter((item) => siswaMap.has(item.id_siswa) && komponenMap.has(item.id_komponen_nilai))
+      : [];
+
     const saved = [];
+    let clearedCount = 0;
+
     await sequelize.transaction(async (t) => {
       for (const item of validatedEntries) {
         const existing = await Nilai.findOne({
@@ -200,8 +275,20 @@ class GradeService {
           saved.push(created);
         }
       }
+
+      for (const item of validCleared) {
+        const deleted = await Nilai.destroy({
+          where: {
+            id_siswa: item.id_siswa,
+            id_komponen_nilai: item.id_komponen_nilai
+          },
+          transaction: t
+        });
+        clearedCount += deleted;
+      }
     });
 
+    saved.clearedCount = clearedCount;
     return saved;
   }
 
@@ -281,6 +368,8 @@ class GradeService {
     return {
       komponenList,
       totalBobot,
+      terisiSel: nilaiList.length,
+      targetSel: siswaList.length * komponenList.length,
       rows
     };
   }

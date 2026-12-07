@@ -1,144 +1,352 @@
 <%
-  const kompList = typeof komponenList !== 'undefined' ? komponenList : [];
-  const siswaRows = typeof rows !== 'undefined' ? rows : [];
-  const totBobot = typeof totalBobot !== 'undefined' ? totalBobot : 0;
+  const kompList = typeof komponenList !== 'undefined' && Array.isArray(komponenList) ? komponenList : [];
+  const siswaRows = typeof rows !== 'undefined' && Array.isArray(rows) ? rows : [];
+  const totBobot = typeof totalBobot !== 'undefined' ? Number(totalBobot) : 0;
+  const selTerisiAwal = typeof terisiSel !== 'undefined' ? Number(terisiSel) : 0;
+  const selTargetAwal = typeof targetSel !== 'undefined' ? Number(targetSel) : (siswaRows.length * kompList.length);
   const klsId = typeof id_kelas !== 'undefined' ? Number(id_kelas) : 0;
   const mplId = typeof id_mata_pelajaran !== 'undefined' ? Number(id_mata_pelajaran) : 0;
   const semId = typeof id_semester !== 'undefined' ? Number(id_semester) : 1;
-  const namaKls = typeof namaKelas !== 'undefined' ? namaKelas : ('Kelas #' + klsId);
+  const semLabel = typeof semesterLabel !== 'undefined' ? semesterLabel : 'Ganjil 2026/2027';
+  const rawNamaKls = typeof namaKelas !== 'undefined' ? String(namaKelas) : ('Kelas #' + klsId);
+  const namaKlsBersih = rawNamaKls.split('\u2014')[0].trim();
   const namaMpl = typeof namaMapel !== 'undefined' ? namaMapel : ('Mata Pelajaran #' + mplId);
+  const kdMapel = typeof kodeMapel !== 'undefined' && kodeMapel ? kodeMapel : '';
   const csrfVal = typeof csrfToken !== 'undefined' ? csrfToken : '';
+
+  const canEdit = Boolean(typeof canEditScores !== 'undefined' ? canEditScores : false);
+  const isAdminMode = Boolean(typeof isAdminReadOnly !== 'undefined' ? isAdminReadOnly : (user && user.role === 'admin'));
+  const guruPengampu = typeof namaGuruPengampu !== 'undefined' && namaGuruPengampu ? namaGuruPengampu : null;
+  const canSubmitForm = canEdit && kompList.length > 0 && siswaRows.length > 0;
+
+  const surfaceCardStyle = 'background-color: var(--bg-surface); border-color: var(--border-subtle);';
+  const inputControlStyle = 'background-color: var(--bg-surface); border-color: var(--border-strong); color: var(--text-primary);';
 %>
-<div class="flex flex-col w-full">
-  <div class="px-gutter-desktop py-space-lg space-y-space-lg max-w-6xl mx-auto w-full">
-    <!-- Bar Navigasi Kembali & Judul Kelas (Ringkas & Tidak Ramai) -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-      <div class="space-y-1">
-        <a
-          href="/nilai"
-          class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#005338] hover:underline"
-        >
-          <span class="material-symbols-outlined text-[16px]">arrow_back</span>
-          <span>Kembali ke Pilihan Kelas</span>
-        </a>
-        <h1 class="font-headline-xl text-headline-xl text-on-surface font-bold tracking-tight">
-          <%= namaKls.split('—')[0].trim() %> — <%= namaMpl %>
-        </h1>
-        <p class="font-body-sm text-body-sm text-text-muted">
-          Daftar nilai siswa (<%= siswaRows.length %> siswa) • Komponen:
-          <% if (kompList.length > 0) { %>
-            <% kompList.forEach(function(k, idx) { %>
-              <%= idx > 0 ? ' • ' : '' %><strong><%= k.nama %> (<%= Number(k.bobot) %>%)</strong>
-            <% }) %>
-          <% } else { %>
-            Belum diatur
-          <% } %>
-        </p>
+
+<div class="w-full max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-5 sm:space-y-6">
+  <!-- Navigasi Langkah & Konteks -->
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <a
+      href="/nilai"
+      class="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
+      style="color: var(--brand-on-tint);"
+    >
+      <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+      <span>Kembali ke Pilihan Kelas &amp; Mapel</span>
+    </a>
+
+    <span
+      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-semibold"
+      style="background-color: var(--brand-tint); border-color: var(--border-subtle); color: var(--brand-on-tint);"
+    >
+      <span class="material-symbols-outlined text-[15px]" aria-hidden="true"><%= canEdit ? 'edit_note' : 'visibility' %></span>
+      <span>Langkah 2 dari 2 • <%= canEdit ? 'Input Nilai Guru Mapel' : 'Mode Pantau (Baca Saja)' %></span>
+    </span>
+  </div>
+
+  <!-- Header Kelas & Mata Pelajaran -->
+  <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b" style="border-color: var(--border-subtle);">
+    <div class="space-y-1.5 max-w-3xl">
+      <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+        <span class="px-2 py-0.5 rounded" style="background-color: var(--brand-primary); color: var(--brand-on-primary);">
+          Kelas <%= namaKlsBersih %>
+        </span>
+        <% if (kdMapel) { %>
+          <span class="px-2 py-0.5 rounded border" style="background-color: var(--bg-subtle); border-color: var(--border-subtle); color: var(--text-secondary);">
+            <%= kdMapel %>
+          </span>
+        <% } %>
+        <span style="color: var(--text-muted);">Semester <%= semLabel %></span>
       </div>
 
-      <div class="flex items-center flex-wrap gap-2">
-        <% if (user && user.role === 'admin') { %>
-          <button
-            type="button"
-            onclick="document.getElementById('modal-komponen-bobot').classList.remove('hidden')"
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-card border border-slate-200 hover:bg-emerald-50 text-[#005338] font-label-md text-label-md font-semibold transition-colors"
+      <h1
+        class="font-display font-bold tracking-tight"
+        style="font-size: clamp(1.375rem, 1.15rem + 0.9vw, 1.875rem); line-height: 1.25; color: var(--text-primary);"
+      >
+        <%= namaMpl %> • Kelas <%= namaKlsBersih %>
+      </h1>
+
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm" style="color: var(--text-secondary);">
+        <span>Pengampu: <strong style="color: var(--text-primary);"><%= guruPengampu || 'Belum ditugaskan' %></strong></span>
+        <span aria-hidden="true">•</span>
+        <span class="tabular-nums"><strong style="color: var(--text-primary);"><%= siswaRows.length %></strong> siswa aktif</span>
+        <span aria-hidden="true">•</span>
+        <span class="tabular-nums">
+          Terisi: <strong id="filled-cells-counter" style="color: var(--brand-on-tint);"><%= selTerisiAwal %> / <%= selTargetAwal %></strong> sel
+        </span>
+      </div>
+
+      <!-- Rincian Bobot Komponen -->
+      <div class="flex flex-wrap items-center gap-1.5 pt-1">
+        <span class="text-xs font-semibold" style="color: var(--text-muted);">Bobot komponen:</span>
+        <% if (kompList.length > 0) { %>
+          <% kompList.forEach(function (k) { %>
+            <span
+              class="px-2 py-0.5 rounded border text-xs font-semibold tabular-nums"
+              style="background-color: var(--bg-subtle); border-color: var(--border-subtle); color: var(--text-primary);"
+            >
+              <%= k.nama %> (<%= Number(k.bobot) %>%)
+            </span>
+          <% }) %>
+          <span
+            class="px-2 py-0.5 rounded text-xs font-bold tabular-nums"
+            style="background-color: <%= Math.abs(totBobot - 100) <= 0.01 ? 'var(--brand-tint)' : 'var(--warning-bg)' %>; color: <%= Math.abs(totBobot - 100) <= 0.01 ? 'var(--brand-on-tint)' : 'var(--warning-text)' %>;"
           >
-            <span class="material-symbols-outlined text-[18px]">tune</span>
-            <span>Atur Bobot</span>
-          </button>
+            Total <%= Number(totBobot.toFixed(2)) %>%
+          </span>
+        <% } else { %>
+          <span class="text-xs font-semibold" style="color: var(--warning-text);">Belum diatur oleh Administrator</span>
         <% } %>
-        <a
-          href="/laporan/nilai.xlsx?kelas=<%= klsId %>&mapel=<%= mplId %>&semester=<%= semId %>"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-card border border-slate-200 hover:bg-slate-50 text-on-surface font-label-md text-label-md transition-colors"
-        >
-          <span class="material-symbols-outlined text-[18px] text-[#005338]">download</span>
-          <span>Ekspor Excel</span>
-        </a>
-        <button
-          type="button"
-          onclick="document.getElementById('form-grid-nilai').requestSubmit()"
-          class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#005338] hover:bg-[#003a26] text-white font-label-md text-label-md font-semibold transition-all shadow-sm"
-        >
-          <span class="material-symbols-outlined text-[18px]">save</span>
-          <span>Simpan Nilai</span>
-        </button>
       </div>
     </div>
 
-    <!-- Form & Tabel Nilai Siswa (Langsung Fokus ke Tabel Tanpa Kartu Statistik yang Memadati Layar) -->
-    <form id="form-grid-nilai" action="/nilai" method="POST" class="bg-surface-container-lowest rounded-xl shadow-sm border border-slate-200/80 overflow-hidden flex flex-col">
+    <!-- Aksi Utama di Atas -->
+    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+      <% if (isAdminMode) { %>
+        <button
+          type="button"
+          onclick="openBobotModal()"
+          class="min-h-[44px] px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] motion-safe-transition"
+          style="background-color: var(--bg-surface); border-color: var(--border-strong); color: var(--text-primary);"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
+          <span>Atur Bobot</span>
+        </button>
+      <% } %>
+
+      <a
+        href="/laporan/nilai.xlsx?kelas=<%= klsId %>&mapel=<%= mplId %>&semester=<%= semId %>"
+        class="min-h-[44px] px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] motion-safe-transition"
+        style="background-color: var(--bg-surface); border-color: var(--border-strong); color: var(--text-primary);"
+      >
+        <span class="material-symbols-outlined text-[18px]" style="color: var(--brand-on-tint);" aria-hidden="true">download</span>
+        <span>Ekspor Excel (.xlsx)</span>
+      </a>
+
+      <% if (canSubmitForm) { %>
+        <button
+          type="button"
+          id="btn-save-top"
+          onclick="document.getElementById('form-grid-nilai').requestSubmit()"
+          class="btn-brand-solid min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-95 active:scale-[0.99] motion-safe-transition"
+          style="background-color: var(--brand-primary); color: var(--brand-on-primary);"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">save</span>
+          <span data-save-label>Simpan Nilai</span>
+        </button>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (!canEdit) { %>
+    <!-- Banner Mode Baca Saja (Opsi 1 untuk Admin / Wali Kelas Non-Pengampu) -->
+    <div
+      class="rounded-xl border p-4 flex items-start gap-3"
+      style="background-color: var(--brand-tint); border-color: var(--brand-primary); color: var(--brand-on-tint);"
+      role="status"
+    >
+      <span class="material-symbols-outlined text-[20px] mt-0.5 shrink-0" aria-hidden="true">info</span>
+      <div class="text-xs sm:text-sm leading-relaxed space-y-0.5">
+        <% if (isAdminMode) { %>
+          <p class="font-bold">Mode Pantau Nilai Administrator (Baca Saja)</p>
+          <p>
+            Sesuai pembagian wewenang akademik, pengisian angka nilai dilakukan oleh Guru Mata Pelajaran pengampu
+            (<strong><%= guruPengampu || 'Belum ditugaskan pada menu Data Master' %></strong>).
+            Anda dapat memantau keterisian nilai, menyesuaikan komponen bobot, dan mengekspor leger ke Excel.
+          </p>
+        <% } else { %>
+          <p class="font-bold">Mode Pantau Wali Kelas (Baca Saja)</p>
+          <p>
+            Mata pelajaran ini diampu oleh <strong><%= guruPengampu || 'rekan guru mata pelajaran terkait' %></strong>.
+            Anda dapat memantau progres nilai siswa kelas binaan dan mengunduh rekap Excel.
+          </p>
+        <% } %>
+      </div>
+    </div>
+  <% } %>
+
+  <!-- Peringatan Validasi Langsung di Klien (AC-04) -->
+  <div
+    id="nilai-validation-alert"
+    role="alert"
+    class="hidden rounded-xl border p-3.5 text-xs sm:text-sm font-medium items-start gap-2.5"
+    style="background-color: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text);"
+  >
+    <span class="material-symbols-outlined text-[18px] mt-0.5 shrink-0" aria-hidden="true">error</span>
+    <span id="nilai-validation-text">Terdapat nilai di luar rentang 0 sampai 100. Perbaiki sel bertanda merah sebelum menyimpan.</span>
+  </div>
+
+  <% if (kompList.length === 0) { %>
+    <!-- Empty State jika Komponen Nilai Belum Diatur -->
+    <section class="rounded-xl border p-6 sm:p-8 text-center space-y-3" style="<%= surfaceCardStyle %>">
+      <span class="material-symbols-outlined text-[36px]" style="color: var(--warning-text);" aria-hidden="true">rule</span>
+      <h2 class="font-display font-bold text-base sm:text-lg" style="color: var(--text-primary);">
+        Komponen &amp; Bobot Penilaian Belum Diatur
+      </h2>
+      <p class="text-sm max-w-lg mx-auto" style="color: var(--text-secondary);">
+        <% if (isAdminMode) { %>
+          Mata pelajaran <strong><%= namaMpl %></strong> belum memiliki komponen penilaian pada semester ini. Klik tombol di bawah untuk menetapkan komponen dan bobot (total 100%) agar guru dapat mulai mengisi nilai.
+        <% } else { %>
+          Administrator belum menetapkan komponen dan bobot penilaian untuk mata pelajaran <strong><%= namaMpl %></strong> pada semester ini. Silakan hubungi Administrator Tata Usaha untuk mengatur komponen nilai terlebih dahulu.
+        <% } %>
+      </p>
+      <% if (isAdminMode) { %>
+        <div class="pt-1">
+          <button
+            type="button"
+            onclick="openBobotModal()"
+            class="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
+            style="background-color: var(--brand-primary); color: var(--brand-on-primary);"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
+            <span>Atur Komponen &amp; Bobot Sekarang</span>
+          </button>
+        </div>
+      <% } %>
+    </section>
+  <% } else if (siswaRows.length === 0) { %>
+    <!-- Empty State jika Kelas Belum Memiliki Siswa Aktif -->
+    <section class="rounded-xl border p-6 sm:p-8 text-center space-y-3" style="<%= surfaceCardStyle %>">
+      <span class="material-symbols-outlined text-[36px]" style="color: var(--text-muted);" aria-hidden="true">group_off</span>
+      <h2 class="font-display font-bold text-base sm:text-lg" style="color: var(--text-primary);">
+        Belum Ada Siswa Aktif pada Kelas Ini
+      </h2>
+      <p class="text-sm max-w-md mx-auto" style="color: var(--text-secondary);">
+        Daftar nilai akan muncul secara otomatis setelah data siswa aktif ditambahkan ke Kelas <%= namaKlsBersih %>.
+      </p>
+    </section>
+  <% } else { %>
+    <!-- Form & Tabel Grid Nilai Siswa -->
+    <form
+      id="form-grid-nilai"
+      action="/nilai"
+      method="POST"
+      onsubmit="return handleGradeFormSubmit(event)"
+      class="rounded-xl border overflow-hidden flex flex-col"
+      style="<%= surfaceCardStyle %>"
+    >
       <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
       <input type="hidden" name="id_kelas" value="<%= klsId %>" />
       <input type="hidden" name="id_mata_pelajaran" value="<%= mplId %>" />
       <input type="hidden" name="id_semester" value="<%= semId %>" />
 
-      <!-- Toolbar Pencarian Ringkas -->
-      <div class="px-4 py-3 bg-white border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="relative w-full sm:w-72">
+      <!-- Toolbar Pencarian & Petunjuk Rentang -->
+      <div class="px-4 py-3.5 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="border-color: var(--border-subtle);">
+        <div class="relative w-full sm:w-80">
+          <label for="nilai-search-input" class="sr-only">Cari NIS atau nama siswa</label>
+          <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px]" style="color: var(--text-muted);" aria-hidden="true">search</span>
           <input
             id="nilai-search-input"
-            onkeyup="filterNilaiGrid()"
-            class="w-full h-9 pl-9 pr-3 bg-slate-50 text-on-surface placeholder:text-slate-400 text-body-md rounded-lg border border-slate-200 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#005338]"
-            placeholder="Cari NIS atau nama siswa..."
             type="text"
+            oninput="filterNilaiGrid()"
+            placeholder="Cari NIS atau nama siswa..."
+            class="w-full h-10 pl-9 pr-3 rounded-lg border text-sm focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]"
+            style="<%= inputControlStyle %>"
           />
-          <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
         </div>
-        <span class="text-xs text-slate-500">Rentang nilai: <strong>0–100</strong> • KKM: <strong>75</strong></span>
+
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" style="color: var(--text-secondary);">
+          <span>Rentang sah: <strong style="color: var(--text-primary);">0 sampai 100</strong></span>
+          <span aria-hidden="true">•</span>
+          <span>Batas tuntas: <strong style="color: var(--text-primary);">75</strong></span>
+          <% if (canEdit) { %>
+            <span class="hidden md:inline" aria-hidden="true">•</span>
+            <span class="hidden md:inline" style="color: var(--text-muted);">Tekan Enter untuk turun ke baris berikutnya</span>
+          <% } %>
+        </div>
       </div>
 
-      <!-- Tabel Nilai -->
+      <!-- Tabel Spreadsheet Nilai -->
       <div class="overflow-x-auto w-full">
         <table id="nilai-grid-table" class="w-full border-collapse text-left">
-          <thead class="bg-slate-50 text-slate-600 font-label-sm text-label-sm uppercase tracking-wider border-b border-slate-200">
-            <tr>
-              <th class="py-3 px-4 w-12 text-center font-bold">No</th>
-              <th class="py-3 px-4 w-32 font-bold">NIS</th>
-              <th class="py-3 px-4 min-w-[220px] font-bold">Nama Lengkap Siswa</th>
-              <% kompList.forEach(function(k) { %>
-                <th class="py-3 px-4 w-32 text-center font-bold text-[#005338]">
-                  <%= k.nama %> <span class="font-normal text-slate-500">(<%= Number(k.bobot) %>%)</span>
+          <thead>
+            <tr class="border-b text-[11px] font-bold uppercase tracking-wider" style="background-color: var(--bg-subtle); border-color: var(--border-subtle); color: var(--text-muted);">
+              <th scope="col" class="py-3 px-4 w-12 text-center">No</th>
+              <th scope="col" class="py-3 px-4 w-28">NIS</th>
+              <th scope="col" class="py-3 px-4 min-w-[210px]">Nama Lengkap Siswa</th>
+              <% kompList.forEach(function (k) { %>
+                <th scope="col" class="py-3 px-3 w-36 text-center" style="color: var(--brand-on-tint);">
+                  <span class="block"><%= k.nama %></span>
+                  <span class="font-semibold text-[10px] tabular-nums" style="color: var(--text-muted);">Bobot <%= Number(k.bobot) %>%</span>
                 </th>
               <% }) %>
-              <th class="py-3 px-4 w-32 text-center font-bold">Nilai Akhir</th>
-              <th class="py-3 px-4 w-28 text-center font-bold">Status</th>
+              <th scope="col" class="py-3 px-4 w-32 text-center">Nilai Akhir</th>
+              <th scope="col" class="py-3 px-4 w-32 text-center">Status</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100 font-body-md text-body-md text-on-surface">
-            <% siswaRows.forEach(function(r, idx) {
+
+          <tbody class="divide-y text-sm" style="border-color: var(--border-subtle);">
+            <% siswaRows.forEach(function (r, idx) {
               const na = r.nilai_akhir;
-              const tuntas = na === null || Number(na) >= 75;
+              const tuntas = na !== null && Number(na) >= 75;
             %>
-              <tr class="hover:bg-slate-50/80 transition-colors">
-                <td class="py-3 px-4 text-center font-numeric-table text-slate-500"><%= idx + 1 %></td>
-                <td class="py-3 px-4 font-numeric-table text-slate-600"><%= r.nis %></td>
-                <td class="py-3 px-4 font-semibold text-on-surface"><%= r.nama %></td>
-                <% kompList.forEach(function(k) {
+              <tr
+                data-student-row="<%= r.id_siswa %>"
+                data-search-text="<%= (String(r.nis || '') + ' ' + String(r.nama || '')).toLowerCase() %>"
+                class="hover:bg-black/[0.02] dark:hover:bg-white/[0.02] motion-safe-transition"
+                style="border-color: var(--border-subtle);"
+              >
+                <td class="py-3 px-4 text-center tabular-nums" style="color: var(--text-muted);"><%= idx + 1 %></td>
+                <td class="py-3 px-4 font-mono text-xs tabular-nums" style="color: var(--text-secondary);"><%= r.nis %></td>
+                <td class="py-3 px-4 font-semibold" style="color: var(--text-primary);"><%= r.nama %></td>
+
+                <% kompList.forEach(function (k, kompIdx) {
                   const val = r.nilai_komponen[k.id_komponen_nilai];
+                  const hasVal = val !== null && val !== undefined && val !== '';
                 %>
-                  <td class="py-2 px-3 text-center">
-                    <input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      name="scores[<%= r.id_siswa %>][<%= k.id_komponen_nilai %>]"
-                      value="<%= val !== null && val !== undefined ? val : '' %>"
-                      placeholder="-"
-                      class="w-24 h-9 text-center font-numeric-score font-bold bg-white border border-slate-200 focus:ring-2 focus:ring-[#005338] rounded-lg"
-                    />
+                  <td class="py-2 px-3 text-center align-middle">
+                    <% if (canEdit) { %>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                        inputmode="decimal"
+                        name="scores[s_<%= r.id_siswa %>][k_<%= k.id_komponen_nilai %>]"
+                        value="<%= hasVal ? val : '' %>"
+                        placeholder="-"
+                        aria-label="Nilai <%= k.nama %> untuk <%= r.nama %>"
+                        data-score-input="1"
+                        data-siswa-id="<%= r.id_siswa %>"
+                        data-komp-index="<%= kompIdx %>"
+                        data-bobot="<%= Number(k.bobot) %>"
+                        oninput="recalculateStudentRow('<%= r.id_siswa %>')"
+                        onkeydown="handleScoreKeydown(event, <%= kompIdx %>)"
+                        class="w-24 h-10 px-2 text-center font-display font-bold text-sm tabular-nums rounded-lg border focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] motion-safe-transition"
+                        style="<%= inputControlStyle %>"
+                      />
+                    <% } else { %>
+                      <span
+                        class="inline-flex items-center justify-center min-w-[4.5rem] h-9 px-2.5 rounded-md border font-display font-semibold text-sm tabular-nums"
+                        style="background-color: var(--bg-subtle); border-color: var(--border-subtle); color: <%= !hasVal ? 'var(--text-muted)' : (Number(val) < 75 ? 'var(--danger-text)' : 'var(--text-primary)') %>;"
+                      >
+                        <%= hasVal ? val : '-' %>
+                      </span>
+                    <% } %>
                   </td>
                 <% }) %>
-                <td class="py-3 px-4 text-center font-numeric-score font-bold <%= !tuntas ? 'text-red-700' : 'text-[#005338]' %>">
+
+                <td
+                  id="final-score-<%= r.id_siswa %>"
+                  class="py-3 px-4 text-center font-display font-bold tabular-nums"
+                  style="color: <%= na === null ? 'var(--text-muted)' : (tuntas ? 'var(--brand-on-tint)' : 'var(--danger-text)') %>;"
+                >
                   <%= na !== null ? na : '-' %>
                 </td>
-                <td class="py-3 px-4 text-center">
+
+                <td id="final-status-<%= r.id_siswa %>" class="py-3 px-4 text-center whitespace-nowrap">
                   <% if (na === null) { %>
-                    <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-label-sm">Belum Terisi</span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-md border text-xs font-medium" style="background-color: var(--bg-subtle); border-color: var(--border-subtle); color: var(--text-muted);">
+                      Belum Terisi
+                    </span>
                   <% } else if (tuntas) { %>
-                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#005338] font-label-sm font-bold">Tuntas</span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-md border text-xs font-bold" style="background-color: var(--brand-tint); border-color: var(--brand-primary); color: var(--brand-on-tint);">
+                      Tuntas
+                    </span>
                   <% } else { %>
-                    <span class="px-2.5 py-0.5 rounded-full bg-red-50 text-red-700 font-label-sm font-bold">Remedial</span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-md border text-xs font-bold" style="background-color: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text);">
+                      Remedial
+                    </span>
                   <% } %>
                 </td>
               </tr>
@@ -147,87 +355,417 @@
         </table>
       </div>
 
-      <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-        <a href="/nilai" class="text-xs font-semibold text-slate-600 hover:text-[#005338]">← Pilih Kelas Lain</a>
-        <button
-          type="submit"
-          class="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#005338] hover:bg-[#003a26] text-white font-label-md font-semibold shadow-sm"
-        >
-          <span class="material-symbols-outlined text-[18px]">save</span>
-          <span>Simpan Perubahan Nilai</span>
-        </button>
+      <!-- Pesan Saat Pencarian Tidak Menemukan Baris -->
+      <div id="nilai-search-empty" class="hidden p-6 text-center text-sm" style="color: var(--text-muted);">
+        Tidak ada siswa yang cocok dengan kata kunci pencarian tersebut.
+      </div>
+
+      <!-- Catatan Kaki & Bilah Simpan Bawah -->
+      <div class="px-4 py-3.5 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background-color: var(--bg-subtle); border-color: var(--border-subtle);">
+        <p class="text-xs leading-relaxed" style="color: var(--text-secondary);">
+          Rekap nilai ini bersifat informatif dan tidak menggantikan dokumen raport resmi PDF.
+        </p>
+
+        <div class="flex items-center justify-end gap-2.5 shrink-0">
+          <a
+            href="/nilai"
+            class="min-h-[44px] px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5"
+            style="background-color: var(--bg-surface); border-color: var(--border-strong); color: var(--text-primary);"
+          >
+            <span>Pilih Kelas Lain</span>
+          </a>
+
+          <% if (canSubmitForm) { %>
+            <button
+              type="submit"
+              id="btn-save-bottom"
+              class="btn-brand-solid min-h-[44px] px-5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-2 hover:opacity-95 active:scale-[0.99] motion-safe-transition"
+              style="background-color: var(--brand-primary); color: var(--brand-on-primary);"
+            >
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">save</span>
+              <span data-save-label>Simpan Perubahan Nilai</span>
+            </button>
+          <% } %>
+        </div>
       </div>
     </form>
-  </div>
+  <% } %>
 </div>
 
-<!-- Modal Atur Komponen & Bobot Nilai (FR-08) -->
-<div id="modal-komponen-bobot" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-  <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl space-y-4">
-    <div class="flex items-center justify-between border-b pb-3">
-      <h3 class="font-headline-md text-lg font-bold">Atur Komponen &amp; Bobot Penilaian (Total 100%)</h3>
-      <button type="button" onclick="document.getElementById('modal-komponen-bobot').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
-    </div>
+<% if (isAdminMode) { %>
+  <!-- Modal Atur Komponen & Bobot Nilai (Khusus Admin - FR-08) -->
+  <div
+    id="modal-komponen-bobot"
+    class="hidden fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4 overflow-y-auto"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-bobot-title"
+  >
+    <div class="rounded-xl border max-w-lg w-full p-6 shadow-xl space-y-4 my-6" style="<%= surfaceCardStyle %>">
+      <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--border-subtle);">
+        <div>
+          <h2 id="modal-bobot-title" class="font-display font-bold text-base sm:text-lg" style="color: var(--text-primary);">
+            Atur Komponen &amp; Bobot Nilai
+          </h2>
+          <p class="text-xs mt-0.5" style="color: var(--text-secondary);">
+            <%= namaMpl %> • Semester <%= semLabel %>
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="closeBobotModal()"
+          aria-label="Tutup dialog"
+          class="min-w-[40px] min-h-[40px] rounded-lg inline-flex items-center justify-center"
+          style="color: var(--text-muted);"
+        >
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </div>
 
-    <form action="/komponen-nilai" method="POST" class="space-y-3">
-      <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
-      <input type="hidden" name="id_kelas" value="<%= klsId %>" />
-      <input type="hidden" name="id_mata_pelajaran" value="<%= mplId %>" />
-      <input type="hidden" name="id_semester" value="<%= semId %>" />
+      <form action="/komponen-nilai" method="POST" onsubmit="return validateBobotTotal(event)" class="space-y-4">
+        <input type="hidden" name="_csrf" value="<%= csrfVal %>" />
+        <input type="hidden" name="id_kelas" value="<%= klsId %>" />
+        <input type="hidden" name="id_mata_pelajaran" value="<%= mplId %>" />
+        <input type="hidden" name="id_semester" value="<%= semId %>" />
 
-      <div class="space-y-2">
-        <% if (kompList.length > 0) { %>
-          <% kompList.forEach(function(k) { %>
-            <div class="grid grid-cols-12 gap-2 items-center">
-              <input type="hidden" name="comp_id[]" value="<%= k.id_komponen_nilai %>" />
+        <div id="bobot-rows-container" class="space-y-2.5">
+          <%
+            const initialKomp = kompList.length > 0
+              ? kompList.map(function (k) { return { id: k.id_komponen_nilai, nama: k.nama, bobot: Number(k.bobot) }; })
+              : [
+                  { id: '', nama: 'Tugas', bobot: 20 },
+                  { id: '', nama: 'UTS', bobot: 35 },
+                  { id: '', nama: 'PAS', bobot: 45 }
+                ];
+            initialKomp.forEach(function (item) {
+          %>
+            <div class="grid grid-cols-12 gap-2 items-center" data-bobot-row>
+              <input type="hidden" name="comp_id[]" value="<%= item.id %>" />
               <div class="col-span-7">
-                <input type="text" name="comp_nama[]" value="<%= k.nama %>" required class="w-full rounded-lg border-slate-300 text-sm" placeholder="Nama Komponen" />
+                <input
+                  type="text"
+                  name="comp_nama[]"
+                  value="<%= item.nama %>"
+                  required
+                  placeholder="Nama komponen (mis. UTS)"
+                  class="w-full h-10 rounded-lg border text-sm px-3"
+                  style="<%= inputControlStyle %>"
+                />
               </div>
-              <div class="col-span-5 flex items-center gap-1">
-                <input type="number" name="comp_bobot[]" value="<%= Number(k.bobot) %>" min="0" max="100" step="0.01" required class="w-full rounded-lg border-slate-300 text-sm" />
-                <span class="text-xs font-bold text-slate-500">%</span>
+              <div class="col-span-4 flex items-center gap-1.5">
+                <input
+                  type="number"
+                  name="comp_bobot[]"
+                  value="<%= item.bobot %>"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  required
+                  oninput="updateBobotModalTotal()"
+                  class="w-full h-10 rounded-lg border text-sm px-2.5 text-right tabular-nums"
+                  style="<%= inputControlStyle %>"
+                />
+                <span class="text-xs font-bold" style="color: var(--text-muted);">%</span>
+              </div>
+              <div class="col-span-1 text-right">
+                <button
+                  type="button"
+                  onclick="removeBobotRow(this)"
+                  title="Hapus baris komponen"
+                  aria-label="Hapus baris komponen"
+                  class="p-1.5 rounded hover:opacity-80"
+                  style="color: var(--danger-text);"
+                >
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>
+                </button>
               </div>
             </div>
           <% }) %>
-        <% } else { %>
-          <div class="grid grid-cols-12 gap-2 items-center">
-            <input type="hidden" name="comp_id[]" value="" />
-            <div class="col-span-7"><input type="text" name="comp_nama[]" value="Tugas" required class="w-full rounded-lg border-slate-300 text-sm" /></div>
-            <div class="col-span-5 flex items-center gap-1"><input type="number" name="comp_bobot[]" value="20" required class="w-full rounded-lg border-slate-300 text-sm" /><span class="text-xs font-bold">%</span></div>
-          </div>
-          <div class="grid grid-cols-12 gap-2 items-center">
-            <input type="hidden" name="comp_id[]" value="" />
-            <div class="col-span-7"><input type="text" name="comp_nama[]" value="UTS" required class="w-full rounded-lg border-slate-300 text-sm" /></div>
-            <div class="col-span-5 flex items-center gap-1"><input type="number" name="comp_bobot[]" value="35" required class="w-full rounded-lg border-slate-300 text-sm" /><span class="text-xs font-bold">%</span></div>
-          </div>
-          <div class="grid grid-cols-12 gap-2 items-center">
-            <input type="hidden" name="comp_id[]" value="" />
-            <div class="col-span-7"><input type="text" name="comp_nama[]" value="PAS" required class="w-full rounded-lg border-slate-300 text-sm" /></div>
-            <div class="col-span-5 flex items-center gap-1"><input type="number" name="comp_bobot[]" value="45" required class="w-full rounded-lg border-slate-300 text-sm" /><span class="text-xs font-bold">%</span></div>
-          </div>
-        <% } %>
-      </div>
+        </div>
 
-      <p class="text-xs text-slate-500">Total bobot komponen wajib berjumlah <strong>100%</strong>.</p>
+        <div class="flex items-center justify-between pt-1">
+          <button
+            type="button"
+            onclick="addBobotRow()"
+            class="text-xs font-semibold inline-flex items-center gap-1 hover:underline"
+            style="color: var(--brand-on-tint);"
+          >
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add_circle</span>
+            <span>Tambah Komponen</span>
+          </button>
 
-      <div class="flex justify-end gap-2 pt-3 border-t">
-        <button type="button" onclick="document.getElementById('modal-komponen-bobot').classList.add('hidden')" class="px-4 py-2 rounded-lg bg-slate-100 text-sm font-medium">Batal</button>
-        <button type="submit" class="px-4 py-2 rounded-lg bg-[#005338] text-white text-sm font-semibold">Simpan Bobot</button>
-      </div>
-    </form>
+          <span id="bobot-modal-total" class="text-xs font-bold tabular-nums" style="color: var(--brand-on-tint);">
+            Total bobot: 100%
+          </span>
+        </div>
+
+        <p id="bobot-modal-error" class="hidden text-xs font-semibold" style="color: var(--danger-text);">
+          Total seluruh bobot komponen wajib berjumlah tepat 100%.
+        </p>
+
+        <div class="flex justify-end gap-2.5 pt-3 border-t" style="border-color: var(--border-subtle);">
+          <button
+            type="button"
+            onclick="closeBobotModal()"
+            class="min-h-[44px] px-4 py-2 rounded-lg border text-xs font-semibold"
+            style="border-color: var(--border-strong); color: var(--text-primary);"
+          >
+            Batal
+          </button>
+          <button
+            type="submit"
+            class="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold"
+            style="background-color: var(--brand-primary); color: var(--brand-on-primary);"
+          >
+            Simpan Bobot
+          </button>
+        </div>
+      </form>
+    </div>
   </div>
-</div>
+<% } %>
 
 <script>
+  var TOTAL_BOBOT_AKTIF = <%= Number(totBobot || 0) %>;
+
   function filterNilaiGrid() {
     var input = document.getElementById('nilai-search-input');
-    var filter = (input.value || '').toLowerCase();
-    var table = document.getElementById('nilai-grid-table');
-    if (!table) return;
-    var trs = table.getElementsByTagName('tr');
-    for (var i = 1; i < trs.length; i++) {
-      var text = (trs[i].textContent || trs[i].innerText || '').toLowerCase();
-      trs[i].style.display = text.indexOf(filter) > -1 ? '' : 'none';
+    var q = input ? String(input.value || '').toLowerCase().trim() : '';
+    var rows = document.querySelectorAll('tr[data-student-row]');
+    var visible = 0;
+
+    rows.forEach(function (tr) {
+      var hay = tr.getAttribute('data-search-text') || '';
+      var match = !q || hay.indexOf(q) !== -1;
+      tr.style.display = match ? '' : 'none';
+      if (match) visible++;
+    });
+
+    var emptyEl = document.getElementById('nilai-search-empty');
+    if (emptyEl) {
+      emptyEl.classList.toggle('hidden', visible > 0);
     }
+  }
+
+  function updateGlobalFilledCounter() {
+    var allInputs = document.querySelectorAll('input[data-score-input="1"]');
+    if (!allInputs.length) return;
+    var filled = 0;
+    var hasInvalid = false;
+
+    allInputs.forEach(function (inp) {
+      var raw = String(inp.value || '').trim().replace(',', '.');
+      if (raw !== '') {
+        var num = Number(raw);
+        if (isNaN(num) || num < 0 || num > 100) {
+          hasInvalid = true;
+        } else {
+          filled++;
+        }
+      }
+    });
+
+    var counterEl = document.getElementById('filled-cells-counter');
+    if (counterEl) {
+      counterEl.textContent = filled + ' / ' + allInputs.length;
+    }
+
+    var alertBox = document.getElementById('nilai-validation-alert');
+    if (alertBox) {
+      alertBox.classList.toggle('hidden', !hasInvalid);
+      alertBox.classList.toggle('flex', hasInvalid);
+    }
+  }
+
+  function recalculateStudentRow(idSiswa) {
+    var row = document.querySelector('tr[data-student-row="' + idSiswa + '"]');
+    if (!row) return;
+
+    var inputs = row.querySelectorAll('input[data-score-input="1"]');
+    var sumWeighted = 0;
+    var sumSimple = 0;
+    var countFilled = 0;
+    var rowInvalid = false;
+
+    inputs.forEach(function (inp) {
+      var raw = String(inp.value || '').trim().replace(',', '.');
+      if (raw === '') {
+        inp.setAttribute('aria-invalid', 'false');
+        inp.style.borderColor = 'var(--border-strong)';
+        inp.style.backgroundColor = 'var(--bg-surface)';
+        return;
+      }
+
+      var num = Number(raw);
+      if (isNaN(num) || num < 0 || num > 100) {
+        rowInvalid = true;
+        inp.setAttribute('aria-invalid', 'true');
+        inp.style.borderColor = 'var(--danger-border)';
+        inp.style.backgroundColor = 'var(--danger-bg)';
+        return;
+      }
+
+      inp.setAttribute('aria-invalid', 'false');
+      inp.style.borderColor = 'var(--border-strong)';
+      inp.style.backgroundColor = 'var(--bg-surface)';
+
+      var bobot = Number(inp.getAttribute('data-bobot') || 0);
+      countFilled += 1;
+      sumSimple += num;
+      sumWeighted += (num * bobot) / 100;
+    });
+
+    var finalScoreEl = document.getElementById('final-score-' + idSiswa);
+    var finalStatusEl = document.getElementById('final-status-' + idSiswa);
+    if (!finalScoreEl || !finalStatusEl) return;
+
+    if (rowInvalid) {
+      finalScoreEl.textContent = '!';
+      finalScoreEl.style.color = 'var(--danger-text)';
+      finalStatusEl.innerHTML =
+        '<span class="inline-flex items-center px-2.5 py-0.5 rounded-md border text-xs font-bold" style="background-color: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text);">Periksa Input</span>';
+    } else if (countFilled === 0) {
+      finalScoreEl.textContent = '-';
+      finalScoreEl.style.color = 'var(--text-muted)';
+      finalStatusEl.innerHTML =
+        '<span class="inline-flex items-center px-2.5 py-0.5 rounded-md border text-xs font-medium" style="background-color: var(--bg-subtle); border-color: var(--border-subtle); color: var(--text-muted);">Belum Terisi</span>';
+    } else {
+      var nilaiAkhir = TOTAL_BOBOT_AKTIF > 0 ? sumWeighted : (sumSimple / countFilled);
+      var rounded = Number(nilaiAkhir.toFixed(2));
+      var tuntas = rounded >= 75;
+      finalScoreEl.textContent = rounded;
+      finalScoreEl.style.color = tuntas ? 'var(--brand-on-tint)' : 'var(--danger-text)';
+      finalStatusEl.innerHTML = tuntas
+        ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-md border text-xs font-bold" style="background-color: var(--brand-tint); border-color: var(--brand-primary); color: var(--brand-on-tint);">Tuntas</span>'
+        : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-md border text-xs font-bold" style="background-color: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text);">Remedial</span>';
+    }
+
+    updateGlobalFilledCounter();
+  }
+
+  function handleScoreKeydown(event, kompIdx) {
+    if (event.key !== 'Enter' && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+
+    var visibleInputs = [];
+    document.querySelectorAll('tr[data-student-row]').forEach(function (tr) {
+      if (tr.style.display === 'none') return;
+      var target = tr.querySelector('input[data-komp-index="' + kompIdx + '"]');
+      if (target) visibleInputs.push(target);
+    });
+
+    var currentPos = visibleInputs.indexOf(event.target);
+    if (currentPos === -1) return;
+
+    var delta = event.key === 'ArrowUp' ? -1 : 1;
+    var nextPos = currentPos + delta;
+    event.preventDefault();
+
+    if (nextPos >= 0 && nextPos < visibleInputs.length) {
+      visibleInputs[nextPos].focus();
+      visibleInputs[nextPos].select();
+    }
+  }
+
+  function handleGradeFormSubmit(event) {
+    var allInputs = document.querySelectorAll('input[data-score-input="1"]');
+    for (var i = 0; i < allInputs.length; i++) {
+      var inp = allInputs[i];
+      var raw = String(inp.value || '').trim().replace(',', '.');
+      if (raw !== '') {
+        var num = Number(raw);
+        if (isNaN(num) || num < 0 || num > 100) {
+          event.preventDefault();
+          updateGlobalFilledCounter();
+          inp.focus();
+          inp.select();
+          return false;
+        }
+      }
+    }
+
+    var topBtn = document.getElementById('btn-save-top');
+    var botBtn = document.getElementById('btn-save-bottom');
+    if (topBtn) topBtn.disabled = true;
+    if (botBtn) botBtn.disabled = true;
+    document.querySelectorAll('[data-save-label]').forEach(function (el) {
+      el.textContent = 'Menyimpan...';
+    });
+    return true;
+  }
+
+  function openBobotModal() {
+    var m = document.getElementById('modal-komponen-bobot');
+    if (!m) return;
+    m.classList.remove('hidden');
+    updateBobotModalTotal();
+  }
+
+  function closeBobotModal() {
+    var m = document.getElementById('modal-komponen-bobot');
+    if (m) m.classList.add('hidden');
+  }
+
+  function addBobotRow() {
+    var container = document.getElementById('bobot-rows-container');
+    if (!container) return;
+    var div = document.createElement('div');
+    div.className = 'grid grid-cols-12 gap-2 items-center';
+    div.setAttribute('data-bobot-row', '1');
+    div.innerHTML =
+      '<input type="hidden" name="comp_id[]" value="" />' +
+      '<div class="col-span-7">' +
+      '<input type="text" name="comp_nama[]" required placeholder="Nama komponen" class="w-full h-10 rounded-lg border text-sm px-3" style="background-color: var(--bg-surface); border-color: var(--border-strong); color: var(--text-primary);" />' +
+      '</div>' +
+      '<div class="col-span-4 flex items-center gap-1.5">' +
+      '<input type="number" name="comp_bobot[]" value="0" min="0" max="100" step="0.01" required oninput="updateBobotModalTotal()" class="w-full h-10 rounded-lg border text-sm px-2.5 text-right tabular-nums" style="background-color: var(--bg-surface); border-color: var(--border-strong); color: var(--text-primary);" />' +
+      '<span class="text-xs font-bold" style="color: var(--text-muted);">%</span>' +
+      '</div>' +
+      '<div class="col-span-1 text-right">' +
+      '<button type="button" onclick="removeBobotRow(this)" title="Hapus baris komponen" aria-label="Hapus baris komponen" class="p-1.5 rounded hover:opacity-80" style="color: var(--danger-text);">' +
+      '<span class="material-symbols-outlined text-[18px]" aria-hidden="true">delete</span>' +
+      '</button>' +
+      '</div>';
+    container.appendChild(div);
+    updateBobotModalTotal();
+  }
+
+  function removeBobotRow(btn) {
+    var rows = document.querySelectorAll('#bobot-rows-container [data-bobot-row]');
+    if (rows.length <= 1) return;
+    var row = btn.closest('[data-bobot-row]');
+    if (row) row.remove();
+    updateBobotModalTotal();
+  }
+
+  function updateBobotModalTotal() {
+    var inputs = document.querySelectorAll('#bobot-rows-container input[name="comp_bobot[]"]');
+    var sum = 0;
+    inputs.forEach(function (inp) {
+      var v = Number(inp.value || 0);
+      if (!isNaN(v)) sum += v;
+    });
+    var rounded = Number(sum.toFixed(2));
+    var totalEl = document.getElementById('bobot-modal-total');
+    var errEl = document.getElementById('bobot-modal-error');
+    var valid = Math.abs(rounded - 100) <= 0.01;
+    if (totalEl) {
+      totalEl.textContent = 'Total bobot: ' + rounded + '%';
+      totalEl.style.color = valid ? 'var(--brand-on-tint)' : 'var(--danger-text)';
+    }
+    if (errEl && valid) {
+      errEl.classList.add('hidden');
+    }
+    return valid;
+  }
+
+  function validateBobotTotal(event) {
+    var valid = updateBobotModalTotal();
+    if (!valid) {
+      event.preventDefault();
+      var errEl = document.getElementById('bobot-modal-error');
+      if (errEl) errEl.classList.remove('hidden');
+      return false;
+    }
+    return true;
   }
 </script>

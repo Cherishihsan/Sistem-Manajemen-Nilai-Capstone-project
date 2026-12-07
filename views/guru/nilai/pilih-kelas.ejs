@@ -1,80 +1,239 @@
 <%
-  const penugasan = typeof daftarPenugasan !== 'undefined' ? daftarPenugasan : [];
+  const penugasan = typeof daftarPenugasan !== 'undefined' && Array.isArray(daftarPenugasan) ? daftarPenugasan : [];
+  const waliList = typeof penugasanWaliKelas !== 'undefined' && Array.isArray(penugasanWaliKelas) ? penugasanWaliKelas : [];
   const semLabel = typeof semesterLabel !== 'undefined' ? semesterLabel : 'Ganjil 2026/2027';
+  const isAdminMode = Boolean(typeof isAdminReadOnly !== 'undefined' ? isAdminReadOnly : (user && user.role === 'admin'));
+  const cardSurfaceStyle = 'background-color: var(--bg-surface); border-color: var(--border-subtle);';
+
+  function splitKelasLabel(rawNama, idKelas) {
+    const str = String(rawNama || '');
+    if (!str) return { bersih: 'Kelas #' + idKelas, tahun: semLabel };
+    const parts = str.split('\u2014');
+    return {
+      bersih: parts[0].trim(),
+      tahun: parts.length > 1 ? parts[1].trim() : semLabel
+    };
+  }
 %>
-<div class="flex flex-col w-full">
-  <div class="px-gutter-desktop py-space-xl max-w-6xl mx-auto w-full space-y-space-xl">
-    <!-- Header Halaman Pilihan Kelas (Bersih & Lapang) -->
-    <div class="flex flex-col gap-1">
-      <div class="flex items-center gap-2 text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
-        <span>Input Nilai Siswa</span>
-        <span class="w-1.5 h-1.5 rounded-full bg-[#005338]"></span>
-        <span>Langkah 1 dari 2: Pilih Kelas</span>
+
+<div class="w-full max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6 sm:space-y-8">
+  <!-- Header Langkah 1 -->
+  <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b" style="border-color: var(--border-subtle);">
+    <div class="space-y-1.5 max-w-3xl">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+          <%= isAdminMode ? 'Pemantauan Akademik' : 'Penilaian Akademik' %>
+        </span>
+        <span class="w-1 h-1 rounded-full" style="background-color: var(--border-strong);"></span>
+        <span class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--brand-on-tint);">
+          Langkah 1 dari 2: Pilih Kelas &amp; Mapel
+        </span>
       </div>
-      <h1 class="font-headline-xl text-headline-xl text-on-surface font-bold tracking-tight mt-1">
-        Pilih Kelas &amp; Mata Pelajaran
+      <h1
+        class="font-display font-bold tracking-tight"
+        style="font-size: clamp(1.375rem, 1.15rem + 0.9vw, 1.875rem); line-height: 1.25; color: var(--text-primary);"
+      >
+        <%= isAdminMode ? 'Pantau Nilai Siswa per Kelas & Mata Pelajaran' : 'Pilih Kelas & Mata Pelajaran' %>
       </h1>
-      <p class="font-body-md text-body-md text-text-muted">
-        Pilih salah satu kelas dan mata pelajaran yang Anda ampu pada Semester <%= semLabel %> untuk membuka halaman input nilai siswa.
+      <p class="text-sm leading-relaxed" style="color: var(--text-secondary);">
+        <% if (isAdminMode) { %>
+          Pilih rombongan belajar dan mata pelajaran pada Semester <strong style="color: var(--text-primary);"><%= semLabel %></strong> untuk memantau keterisian nilai, mengatur bobot komponen, atau mengunduh leger Excel. Pengisian nilai dilakukan oleh Guru Mata Pelajaran pengampu.
+        <% } else { %>
+          Pilih kelas dan mata pelajaran yang Anda ampu pada Semester <strong style="color: var(--text-primary);"><%= semLabel %></strong> untuk mengisi atau memperbarui nilai komponen siswa.
+        <% } %>
       </p>
     </div>
 
-    <!-- Grid Kartu Pilihan Kelas -->
+    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+      <a
+        href="/dashboard"
+        class="min-h-[44px] px-3.5 py-2 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-black/5 dark:hover:bg-white/5 active:scale-[0.99] motion-safe-transition"
+        style="background-color: var(--bg-surface); border-color: var(--border-strong); color: var(--text-primary);"
+      >
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+        <span>Dashboard</span>
+      </a>
+      <% if (isAdminMode) { %>
+        <a
+          href="/admin/master?tab=mapel"
+          class="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-95 active:scale-[0.99] motion-safe-transition"
+          style="background-color: var(--brand-primary); color: var(--brand-on-primary);"
+        >
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
+          <span>Kelola Mapel &amp; Bobot</span>
+        </a>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Daftar Penugasan Utama -->
+  <section aria-labelledby="penugasan-utama-heading" class="space-y-4">
+    <div class="flex items-center justify-between gap-2">
+      <h2 id="penugasan-utama-heading" class="font-display font-bold text-base sm:text-lg" style="color: var(--text-primary);">
+        <%= isAdminMode ? 'Daftar Kelas & Mata Pelajaran Aktif' : 'Mata Pelajaran yang Anda Ampu' %>
+      </h2>
+      <span class="text-xs font-semibold tabular-nums" style="color: var(--text-muted);">
+        <%= penugasan.length %> penugasan
+      </span>
+    </div>
+
     <% if (penugasan.length > 0) { %>
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-space-lg">
-        <% penugasan.forEach(function(p) {
-          const namaKls = p.kelas ? p.kelas.nama.split('—')[0].trim() : ('Kelas #' + p.id_kelas);
-          const tahunKls = p.kelas && p.kelas.nama.includes('—') ? p.kelas.nama.split('—')[1].trim() : '2026/2027';
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <% penugasan.forEach(function (p) {
+          const infoKls = splitKelasLabel(p.kelas ? p.kelas.nama : '', p.id_kelas);
           const tingkat = p.kelas ? p.kelas.tingkat : 10;
           const namaMapel = p.mataPelajaran ? p.mataPelajaran.nama : ('Mapel #' + p.id_mata_pelajaran);
           const kodeMapel = p.mataPelajaran ? p.mataPelajaran.kode : 'MPL';
           const kelompokMapel = p.mataPelajaran && p.mataPelajaran.kelompok ? p.mataPelajaran.kelompok : 'Umum';
-          const jmlSiswa = p.jumlah_siswa !== undefined ? p.jumlah_siswa : 5;
+          const jmlSiswa = p.jumlah_siswa !== undefined ? p.jumlah_siswa : 0;
+          const jmlKomp = p.jumlah_komponen !== undefined ? p.jumlah_komponen : 0;
+          const pct = p.persentase_terisi;
+          const nilaiLengkap = pct !== null && pct >= 100;
         %>
           <a
             href="/nilai?kelas=<%= p.id_kelas %>&mapel=<%= p.id_mata_pelajaran %>&semester=<%= p.id_semester %>"
-            class="group bg-surface-card rounded-xl p-space-xl shadow-sm border border-slate-200/80 hover:border-[#005338] hover:shadow-md transition-all flex flex-col justify-between gap-6"
+            class="group rounded-xl p-5 border flex flex-col justify-between gap-5 hover:shadow-md active:scale-[0.995] motion-safe-transition"
+            style="<%= cardSurfaceStyle %>"
           >
-            <div class="space-y-4">
-              <div class="flex items-center justify-between">
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-[#005338] font-label-sm text-label-sm font-bold">
-                  <span class="material-symbols-outlined text-[15px]">menu_book</span>
+            <div class="space-y-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <span
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-semibold"
+                  style="background-color: var(--brand-tint); border-color: var(--border-subtle); color: var(--brand-on-tint);"
+                >
+                  <span class="material-symbols-outlined text-[15px]" aria-hidden="true">menu_book</span>
                   <span><%= kodeMapel %> • <%= kelompokMapel %></span>
                 </span>
-                <span class="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center text-[#005338] font-numeric-score text-sm font-bold">
+                <span
+                  class="w-9 h-9 rounded-lg flex items-center justify-center font-display font-bold text-sm tabular-nums shrink-0"
+                  style="background-color: var(--bg-subtle); color: var(--brand-on-tint);"
+                >
                   <%= tingkat %>
                 </span>
               </div>
 
               <div>
-                <h2 class="font-headline-lg text-headline-lg font-bold text-on-surface group-hover:text-[#005338] transition-colors">
-                  <%= namaKls %>
-                </h2>
-                <p class="font-body-md text-body-md text-text-secondary font-medium mt-0.5">
+                <h3 class="font-display font-bold text-lg leading-snug" style="color: var(--text-primary);">
+                  Kelas <%= infoKls.bersih %>
+                </h3>
+                <p class="text-sm font-semibold mt-0.5" style="color: var(--text-secondary);">
                   <%= namaMapel %>
                 </p>
+                <% if (p.nama_guru) { %>
+                  <p class="text-xs mt-1" style="color: var(--text-muted);">
+                    Pengampu: <span class="font-medium" style="color: var(--text-secondary);"><%= p.nama_guru %></span>
+                  </p>
+                <% } %>
+              </div>
+
+              <!-- Progres Keterisian Sel Nilai -->
+              <div class="space-y-1.5 pt-1">
+                <div class="flex items-center justify-between text-xs tabular-nums">
+                  <span style="color: var(--text-muted);">Keterisian nilai</span>
+                  <% if (jmlKomp === 0) { %>
+                    <span class="font-semibold" style="color: var(--warning-text);">Bobot belum diatur</span>
+                  <% } else if (pct !== null) { %>
+                    <span class="font-semibold" style="color: <%= nilaiLengkap ? 'var(--brand-on-tint)' : 'var(--text-primary)' %>;">
+                      <%= p.terisi_sel %> / <%= p.target_sel %> sel (<%= pct %>%)
+                    </span>
+                  <% } else { %>
+                    <span style="color: var(--text-muted);">Belum ada siswa</span>
+                  <% } %>
+                </div>
+                <div class="w-full h-1.5 rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
+                  <div
+                    class="h-full rounded-full"
+                    style="width: <%= pct !== null ? pct : 0 %>%; background-color: var(--brand-primary);"
+                  ></div>
+                </div>
               </div>
             </div>
 
-            <div class="pt-4 border-t border-slate-100 flex items-center justify-between">
-              <div class="flex items-center gap-1.5 text-text-muted font-body-sm text-body-sm">
-                <span class="material-symbols-outlined text-[17px]">groups</span>
-                <span><%= jmlSiswa %> Siswa • T.A. <%= tahunKls %></span>
-              </div>
-              <span class="inline-flex items-center gap-1 text-[#005338] font-label-md text-label-md font-bold group-hover:translate-x-0.5 transition-transform">
-                <span>Buka Nilai</span>
-                <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+            <div class="pt-3.5 border-t flex items-center justify-between gap-2" style="border-color: var(--border-subtle);">
+              <span class="inline-flex items-center gap-1.5 text-xs tabular-nums" style="color: var(--text-muted);">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">groups</span>
+                <span><%= jmlSiswa %> siswa • <%= jmlKomp %> komponen</span>
+              </span>
+              <span class="inline-flex items-center gap-1 text-xs font-bold" style="color: var(--brand-on-tint);">
+                <span><%= isAdminMode ? 'Lihat Nilai' : 'Input Nilai' %></span>
+                <span class="material-symbols-outlined text-[17px] group-hover:translate-x-0.5 motion-safe-transition" aria-hidden="true">arrow_forward</span>
               </span>
             </div>
           </a>
         <% }) %>
       </div>
     <% } else { %>
-      <div class="bg-surface-card rounded-xl p-10 text-center border border-slate-200 space-y-2">
-        <span class="material-symbols-outlined text-[36px] text-slate-400">assignment_late</span>
-        <h3 class="font-headline-md text-lg font-bold text-on-surface">Belum Ada Kelas yang Ditugaskan</h3>
-        <p class="text-sm text-text-muted">Akun Anda belum memiliki penugasan mata pelajaran pada semester aktif.</p>
+      <div class="rounded-xl p-8 text-center border space-y-3" style="<%= cardSurfaceStyle %>">
+        <span class="material-symbols-outlined text-[34px]" style="color: var(--text-muted);" aria-hidden="true">assignment_late</span>
+        <h3 class="font-display font-bold text-base" style="color: var(--text-primary);">
+          <%= isAdminMode ? 'Belum ada penugasan guru mata pelajaran' : 'Belum ada kelas yang ditugaskan kepada Anda' %>
+        </h3>
+        <p class="text-sm max-w-md mx-auto" style="color: var(--text-secondary);">
+          <% if (isAdminMode) { %>
+            Tambahkan penugasan guru mata pelajaran terlebih dahulu pada menu Data Master agar daftar pemantauan nilai muncul di halaman ini.
+          <% } else { %>
+            Akun Anda belum memiliki penugasan mengajar pada semester aktif. Silakan hubungi Administrator sekolah apabila terdapat kekeliruan jadwal.
+          <% } %>
+        </p>
+        <% if (isAdminMode) { %>
+          <div>
+            <a
+              href="/admin/master?tab=penugasan"
+              class="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold"
+              style="background-color: var(--brand-primary); color: var(--brand-on-primary);"
+            >
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+              <span>Tambah Penugasan Guru</span>
+            </a>
+          </div>
+        <% } %>
       </div>
     <% } %>
-  </div>
+  </section>
+
+  <% if (!isAdminMode && waliList.length > 0) { %>
+    <!-- Seksi Tambahan Wali Kelas: Pantau Mapel Lain pada Kelas Binaan (Baca Saja) -->
+    <section aria-labelledby="wali-pantau-heading" class="space-y-4 pt-2">
+      <div class="space-y-0.5">
+        <h2 id="wali-pantau-heading" class="font-display font-bold text-base sm:text-lg" style="color: var(--text-primary);">
+          Pantau Mata Pelajaran Lain di Kelas Binaan Anda
+        </h2>
+        <p class="text-xs sm:text-sm" style="color: var(--text-secondary);">
+          Sebagai Wali Kelas, Anda dapat memantau keterisian nilai mata pelajaran yang diampu rekan guru lain pada kelas binaan Anda (mode baca saja).
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <% waliList.forEach(function (p) {
+          const infoKls = splitKelasLabel(p.kelas ? p.kelas.nama : '', p.id_kelas);
+          const namaMapel = p.mataPelajaran ? p.mataPelajaran.nama : ('Mapel #' + p.id_mata_pelajaran);
+          const kodeMapel = p.mataPelajaran ? p.mataPelajaran.kode : 'MPL';
+          const pct = p.persentase_terisi;
+        %>
+          <a
+            href="/nilai?kelas=<%= p.id_kelas %>&mapel=<%= p.id_mata_pelajaran %>&semester=<%= p.id_semester %>"
+            class="group rounded-xl p-4 border flex flex-col justify-between gap-3 hover:shadow-sm motion-safe-transition"
+            style="<%= cardSurfaceStyle %>"
+          >
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="font-bold uppercase tracking-wider" style="color: var(--brand-on-tint);"><%= kodeMapel %> • Kelas <%= infoKls.bersih %></span>
+                <span class="px-2 py-0.5 rounded text-[11px] font-semibold border" style="background-color: var(--bg-subtle); border-color: var(--border-subtle); color: var(--text-secondary);">
+                  Baca Saja
+                </span>
+              </div>
+              <div class="font-display font-bold text-sm" style="color: var(--text-primary);"><%= namaMapel %></div>
+              <div class="text-xs" style="color: var(--text-muted);">
+                Pengampu: <%= p.nama_guru || 'Belum tercatat' %> • Terisi <%= pct !== null ? (pct + '%') : '0%' %>
+              </div>
+            </div>
+            <div class="pt-2.5 border-t flex items-center justify-between text-xs font-semibold" style="border-color: var(--border-subtle); color: var(--brand-on-tint);">
+              <span>Lihat Rekap Kelas Binaan</span>
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
+            </div>
+          </a>
+        <% }) %>
+      </div>
+    </section>
+  <% } %>
 </div>
